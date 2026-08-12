@@ -1,0 +1,3299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>CYBERIA // Open World Vertical Slice</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --void:#04050a; --void2:#0a0c16; --panel:rgba(9,12,22,.82);
+  --cy:#22f0ff; --mg:#ff2bd6; --vi:#8a5cff; --am:#ffb020; --red:#ff3a55; --gr:#39ff9e;
+  --ink:#dbe6ff; --dim:#6d7a9c; --line:rgba(34,240,255,.22);
+  --disp:'Chakra Petch',system-ui,sans-serif;
+  --mono:'Space Mono',ui-monospace,monospace;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;height:100%;background:var(--void);color:var(--ink);
+  font-family:var(--disp);overflow:hidden;overscroll-behavior:none;user-select:none}
+canvas{display:block;position:absolute;inset:0;width:100%;height:100%;image-rendering:auto}
+
+/* ---------- CRT post layer ---------- */
+#crt{position:fixed;inset:0;pointer-events:none;z-index:60;mix-blend-mode:screen;
+  background:repeating-linear-gradient(to bottom,rgba(120,220,255,.045) 0 1px,transparent 1px 3px)}
+#vig{position:fixed;inset:0;pointer-events:none;z-index:61;
+  background:radial-gradient(120% 90% at 50% 50%,transparent 45%,rgba(0,0,0,.72) 100%)}
+#flash{position:fixed;inset:0;pointer-events:none;z-index:62;background:#fff;opacity:0;transition:opacity .18s}
+.noflicker #crt{animation:none}
+
+/* ---------- HUD ---------- */
+#hud{position:fixed;inset:0;z-index:30;pointer-events:none;font-family:var(--mono);font-size:11px}
+.hud-tl{position:absolute;left:14px;top:14px;display:flex;flex-direction:column;gap:7px}
+.bar{width:190px;height:9px;background:rgba(255,255,255,.07);border:1px solid var(--line);
+  position:relative;overflow:hidden}
+.bar i{display:block;height:100%;width:50%;transition:width .12s linear}
+.bar::after{content:attr(data-l);position:absolute;left:6px;top:-15px;font-size:9px;letter-spacing:.22em;color:var(--dim)}
+#bHP i{background:linear-gradient(90deg,#ff3a55,#ff8ba0)}
+#bAR i{background:linear-gradient(90deg,#22f0ff,#9df6ff)}
+#bCY i{background:linear-gradient(90deg,#8a5cff,#ff2bd6)}
+.hud-tr{position:absolute;right:14px;top:14px;text-align:right;line-height:1.65}
+.cash{font-family:var(--disp);font-weight:700;font-size:24px;color:var(--gr);letter-spacing:.04em;
+  text-shadow:0 0 14px rgba(57,255,158,.45)}
+.clockline{color:var(--dim);letter-spacing:.16em}
+#threat{display:flex;gap:4px;justify-content:flex-end;margin-top:6px}
+#threat b{width:16px;height:5px;background:rgba(255,255,255,.1);display:block}
+#threat b.on{background:var(--red);box-shadow:0 0 10px var(--red)}
+#threat.searching b.on{animation:blip .5s infinite alternate}
+@keyframes blip{to{opacity:.25}}
+.hud-bl{position:absolute;left:14px;bottom:14px;width:180px}
+#mapwrap{width:180px;height:180px;border:1px solid var(--line);position:relative;overflow:hidden;
+  background:#03050c;box-shadow:0 0 30px rgba(34,240,255,.12) inset}
+#minimap{position:absolute;inset:0;width:100%;height:100%}
+#district{margin-top:6px;letter-spacing:.2em;color:var(--cy);font-size:10px}
+.hud-br{position:absolute;right:14px;bottom:14px;text-align:right;max-width:min(42vw,340px)}
+#wep{font-family:var(--disp);font-size:15px;font-weight:600;letter-spacing:.08em}
+#ammo{color:var(--am);font-size:13px}
+#radio{color:var(--vi);font-size:10px;letter-spacing:.14em;margin-top:5px;white-space:nowrap;overflow:hidden}
+#objective{position:absolute;left:50%;top:16px;transform:translateX(-50%);text-align:center;
+  max-width:min(70vw,520px)}
+#objective .oh{color:var(--mg);letter-spacing:.3em;font-size:9px}
+#objective .ot{font-family:var(--disp);font-size:15px;letter-spacing:.03em;margin-top:2px;
+  text-shadow:0 0 16px rgba(255,43,214,.35)}
+#log{position:absolute;left:14px;bottom:212px;width:min(46vw,380px);display:flex;flex-direction:column;gap:3px}
+#log div{background:rgba(4,6,12,.6);border-left:2px solid var(--cy);padding:3px 8px;font-size:10.5px;
+  animation:slide .3s ease-out}
+@keyframes slide{from{opacity:0;transform:translateX(-14px)}}
+#prompt{position:absolute;left:50%;bottom:96px;transform:translateX(-50%);text-align:center;
+  border:1px solid var(--line);background:rgba(4,6,12,.75);padding:6px 14px;letter-spacing:.12em;
+  font-size:11px;display:none}
+#prompt.on{display:block}
+#prompt b{color:var(--am)}
+
+/* ---------- Overlay screens ---------- */
+.screen{position:fixed;inset:0;z-index:50;background:radial-gradient(90% 70% at 50% 0%,#0b1024,#04050a 70%);
+  display:none;flex-direction:column;overflow:auto;padding:max(20px,env(safe-area-inset-top)) 20px 24px}
+.screen.on{display:flex}
+.brand{font-family:var(--disp);font-weight:700;letter-spacing:.42em;font-size:clamp(28px,7vw,60px);
+  color:#fff;text-shadow:2px 0 var(--mg),-2px 0 var(--cy);margin:0}
+.sub{font-family:var(--mono);color:var(--dim);letter-spacing:.32em;font-size:10px;margin-top:4px}
+.eyebrow{font-family:var(--mono);font-size:9px;letter-spacing:.34em;color:var(--mg);margin:20px 0 8px}
+.card{border:1px solid var(--line);background:var(--panel);padding:12px 14px;margin-bottom:8px;cursor:pointer;
+  transition:border-color .15s,transform .12s,background .15s;position:relative}
+.card:hover,.card.sel{border-color:var(--cy);background:rgba(34,240,255,.07);transform:translateX(3px)}
+.card.sel::before{content:'';position:absolute;left:-1px;top:-1px;bottom:-1px;width:2px;background:var(--cy);
+  box-shadow:0 0 12px var(--cy)}
+.card h4{margin:0 0 3px;font-size:13px;letter-spacing:.16em;font-weight:600}
+.card p{margin:0;font-family:var(--mono);font-size:10.5px;color:var(--dim);line-height:1.55}
+.card .tag{position:absolute;right:12px;top:12px;font-family:var(--mono);font-size:10px;color:var(--am)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px}
+button.act{font-family:var(--disp);font-weight:600;letter-spacing:.2em;font-size:13px;color:var(--void);
+  background:linear-gradient(90deg,var(--cy),var(--mg));border:0;padding:13px 26px;cursor:pointer;
+  clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)}
+button.act:disabled{opacity:.35;cursor:not-allowed}
+button.ghost{font-family:var(--mono);font-size:11px;letter-spacing:.2em;color:var(--cy);background:transparent;
+  border:1px solid var(--line);padding:9px 16px;cursor:pointer}
+button.ghost:hover{background:rgba(34,240,255,.1)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.swatches{display:flex;gap:6px;flex-wrap:wrap}
+.sw{width:26px;height:26px;border:1px solid rgba(255,255,255,.2);cursor:pointer}
+.sw.sel{outline:2px solid var(--cy);outline-offset:2px}
+label.fld{font-family:var(--mono);font-size:10px;letter-spacing:.2em;color:var(--dim);display:block;margin:12px 0 5px}
+input[type=text]{font-family:var(--mono);background:#080b14;border:1px solid var(--line);color:var(--ink);
+  padding:9px 11px;font-size:12px;width:min(320px,100%)}
+input[type=range]{width:min(320px,100%);accent-color:var(--mg)}
+
+/* ---------- OS menu (pause) ---------- */
+#os .oswrap{max-width:1080px;margin:0 auto;width:100%}
+.ostabs{display:flex;gap:2px;flex-wrap:wrap;margin:14px 0 16px;border-bottom:1px solid var(--line)}
+.ostab{font-family:var(--mono);font-size:10px;letter-spacing:.2em;padding:9px 13px;cursor:pointer;color:var(--dim);
+  border:1px solid transparent;border-bottom:0}
+.ostab.on{color:var(--cy);border-color:var(--line);background:rgba(34,240,255,.06)}
+.pane{display:none}.pane.on{display:block}
+.stat{font-family:var(--mono);font-size:11px;display:flex;justify-content:space-between;
+  border-bottom:1px dotted rgba(109,122,156,.28);padding:6px 0}
+.stat span:last-child{color:var(--cy)}
+.repbar{height:4px;background:rgba(255,255,255,.08);margin-top:5px;position:relative}
+.repbar i{position:absolute;top:0;bottom:0;left:50%;background:var(--cy)}
+.repbar i.neg{background:var(--red)}
+
+/* ---------- Hack minigame ---------- */
+#hack{z-index:55;background:rgba(2,4,10,.94)}
+#hgrid{display:grid;gap:4px;margin:14px auto;width:min(88vw,340px)}
+.hc{aspect-ratio:1;background:#080d18;border:1px solid rgba(34,240,255,.16);position:relative;cursor:pointer;
+  transition:transform .12s}
+.hc:active{transform:scale(.94)}
+.hc canvas{position:absolute;inset:0;width:100%;height:100%}
+.hc.lit{border-color:var(--cy);box-shadow:0 0 14px rgba(34,240,255,.35) inset}
+#htimer{height:3px;background:var(--mg);width:100%;box-shadow:0 0 12px var(--mg)}
+
+/* ---------- touch controls ---------- */
+#touch{position:fixed;inset:0;z-index:40;display:none;pointer-events:none}
+body.touch #touch{display:block}
+.stick{position:absolute;width:130px;height:130px;border:1px solid var(--line);border-radius:50%;
+  bottom:26px;pointer-events:auto;background:rgba(8,12,22,.35)}
+.stick i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px;border-radius:50%;
+  background:rgba(34,240,255,.25);border:1px solid var(--cy)}
+#stickL{left:20px}
+#btns{position:absolute;right:20px;bottom:26px;display:grid;grid-template-columns:repeat(2,64px);gap:9px;pointer-events:auto}
+.tb{height:64px;border:1px solid var(--line);background:rgba(8,12,22,.55);border-radius:50%;
+  display:grid;place-items:center;font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;color:var(--cy)}
+.tb:active{background:rgba(34,240,255,.22)}
+#tMenu{position:absolute;right:20px;top:14px;pointer-events:auto;padding:8px 12px;border:1px solid var(--line);
+  font-family:var(--mono);font-size:10px;letter-spacing:.2em;background:rgba(8,12,22,.6)}
+@media (max-width:820px){
+  .hud-bl{width:118px}#mapwrap{width:118px;height:118px}#log{bottom:150px;width:52vw}
+  .hud-tl .bar{width:120px}.cash{font-size:19px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud">
+  <div class="hud-tl">
+    <div class="bar" id="bHP" data-l="VITALS"><i></i></div>
+    <div class="bar" id="bAR" data-l="PLATE"><i></i></div>
+    <div class="bar" id="bCY" data-l="CHARGE"><i></i></div>
+  </div>
+  <div class="hud-tr">
+    <div class="cash" id="cash">¤0</div>
+    <div class="clockline" id="clock">00:00 · CLEAR</div>
+    <div id="threat"><b></b><b></b><b></b><b></b><b></b><b></b></div>
+  </div>
+  <div class="hud-bl">
+    <div id="mapwrap"><canvas id="minimap"></canvas></div>
+    <div id="district">—</div>
+  </div>
+  <div class="hud-br">
+    <div id="wep">UNARMED</div>
+    <div id="ammo">—</div>
+    <div id="radio">RADIO OFF</div>
+  </div>
+  <div id="objective"><div class="oh">CONTRACT</div><div class="ot" id="objtext">—</div></div>
+  <div id="log"></div>
+  <div id="prompt"></div>
+</div>
+
+<div id="touch">
+  <div class="stick" id="stickL"><i></i></div>
+  <div id="btns">
+    <div class="tb" id="tFire">FIRE</div><div class="tb" id="tUse">USE</div>
+    <div class="tb" id="tSwap">WEP</div><div class="tb" id="tCyb">CYBER</div>
+  </div>
+  <div id="tMenu">MENU</div>
+</div>
+
+<div class="screen on" id="boot"></div>
+<div class="screen" id="creator"></div>
+<div class="screen" id="os"></div>
+<div class="screen" id="hack"></div>
+<div class="screen" id="dialog"></div>
+
+<div id="crt"></div><div id="vig"></div><div id="flash"></div>
+<script>
+/* =====================================================================
+   CYBERIA — open-world cyberpunk crime sandbox (browser vertical slice)
+   Single file. No build step. Modular namespaces, no monolith.
+   Modules: Util | Data | City | Ent | Traffic | Peds | Police | Combat
+            | Missions | Economy | Factions | Cyber | Hack | Events
+            | Render | Audio | UI | Save | Game
+   ===================================================================== */
+'use strict';
+
+/* ------------------------------ Util ------------------------------- */
+const Util = (() => {
+  const TAU = Math.PI * 2;
+  const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const dist2 = (ax, ay, bx, by) => { const dx = bx - ax, dy = by - ay; return dx * dx + dy * dy; };
+  const dist = (ax, ay, bx, by) => Math.sqrt(dist2(ax, ay, bx, by));
+  const angDiff = (a, b) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
+  // deterministic PRNG (mulberry32) so a seed rebuilds the same city
+  function rng(seed) {
+    let t = seed >>> 0;
+    return function () {
+      t += 0x6D2B79F5; let r = t;
+      r = Math.imul(r ^ (r >>> 15), r | 1);
+      r ^= r + Math.imul(r ^ (r >>> 7), r | 61);
+      return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  const pick = (r, arr) => arr[Math.floor(r() * arr.length) % arr.length];
+  const rint = (r, a, b) => a + Math.floor(r() * (b - a + 1));
+  const money = n => '¤' + Math.round(n).toLocaleString('en-US');
+  const pad2 = n => (n < 10 ? '0' : '') + n;
+  return { TAU, clamp, lerp, dist, dist2, angDiff, rng, pick, rint, money, pad2 };
+})();
+
+/* ------------------------------ Data ------------------------------- */
+const Data = (() => {
+  const DISTRICTS = {
+    core:  { name: 'NEON CORE',      tint: '#1a0f2e', accent: '#ff2bd6', hMin: 60, hMax: 150, wealth: 3, watch: 3 },
+    aether:{ name: 'AETHER HEIGHTS', tint: '#0d1a2b', accent: '#22f0ff', hMin: 40, hMax: 110, wealth: 4, watch: 4 },
+    under: { name: 'THE UNDERCITY',  tint: '#100a18', accent: '#8a5cff', hMin: 18, hMax: 46,  wealth: 1, watch: 1 },
+    ind:   { name: 'INDUSTRIAL BELT',tint: '#141008', accent: '#ffb020', hMin: 22, hMax: 60,  wealth: 2, watch: 2 },
+    old:   { name: 'OLD CYBERIA',    tint: '#120c10', accent: '#ff7a3d', hMin: 16, hMax: 40,  wealth: 1, watch: 1 },
+    black: { name: 'BLACKWATER',     tint: '#07131a', accent: '#39ff9e', hMin: 14, hMax: 44,  wealth: 2, watch: 2 },
+    waste: { name: 'THE WASTELANDS', tint: '#0a0a0c', accent: '#6d7a9c', hMin: 8,  hMax: 26,  wealth: 1, watch: 0 }
+  };
+
+  const FACTIONS = {
+    veil:   { name: 'THE VEIL',          col: '#22f0ff', home: 'under',  creed: 'Information wants an owner. Us.' },
+    saints: { name: 'IRON SAINTS',       col: '#ffb020', home: 'ind',    creed: 'If it rolls, it is ours.' },
+    synth:  { name: 'SYNTH CARTEL',      col: '#ff2bd6', home: 'old',    creed: 'Flesh is a rough draft.' },
+    aether: { name: 'AETHER CORPORATION',col: '#9df6ff', home: 'aether', creed: 'A better tomorrow, licensed annually.' },
+    null_:  { name: 'NULL ORDER',        col: '#8a5cff', home: 'core',   creed: 'Delete the owners, keep the city.' },
+    circuit:{ name: 'BLACK CIRCUIT',     col: '#39ff9e', home: 'black',  creed: 'Everything has a shelf price.' },
+    watch:  { name: 'CITY WATCH',        col: '#ff3a55', home: 'core',   creed: 'Order is a subscription service.' },
+    drift:  { name: 'THE DRIFTERS',      col: '#ff7a3d', home: 'waste',  creed: 'The road outlives the tower.' }
+  };
+  // helping one hurts another
+  const RIVALS = {
+    veil: ['aether', 'watch'], saints: ['watch', 'circuit'], synth: ['aether', 'watch'],
+    aether: ['veil', 'null_', 'synth'], null_: ['aether', 'watch'], circuit: ['saints', 'veil'],
+    watch: ['veil', 'saints', 'synth', 'null_'], drift: ['aether']
+  };
+
+  const BACKGROUNDS = [
+    { id: 'runner', name: 'RUNNER', desc: 'Ex-courier. Reads traffic like a language. Faster on foot, better vehicle grip.',
+      perks: { speed: 1.18, grip: 1.15 }, rep: { saints: 12 }, cash: 900, start: 'kestrel' },
+    { id: 'hacker', name: 'HACKER', desc: 'Intrusion specialist. Hacks are longer-ranged and puzzles run slower.',
+      perks: { hackTime: 1.45, hackRange: 1.6 }, rep: { veil: 22, aether: -10 }, cash: 1400, start: 'kestrel' },
+    { id: 'enforcer', name: 'ENFORCER', desc: 'Ex-corporate security. Armour holds longer, recoil is nothing.',
+      perks: { armor: 1.5, spread: .6 }, rep: { watch: 18, null_: -12 }, cash: 1100, start: 'wasp' },
+    { id: 'mechanic', name: 'MECHANIC', desc: 'Vehicles and robotics. Hotwires instantly, cars take less damage.',
+      perks: { hotwire: 0.15, vArmor: 1.6 }, rep: { saints: 24 }, cash: 800, start: 'kestrel' },
+    { id: 'ghost', name: 'STREET GHOST', desc: 'Undercity gang alum. Lower profile, cheaper heat, better melee.',
+      perks: { heat: .72, melee: 1.6 }, rep: { synth: 16, watch: -14 }, cash: 600, start: 'palm' },
+    { id: 'defector', name: 'CORPORATE DEFECTOR', desc: 'You know where the bodies are filed. Better pay, worse friends.',
+      perks: { pay: 1.3 }, rep: { aether: -25, null_: 20, veil: 8 }, cash: 2600, start: 'kestrel' }
+  ];
+
+  const WEAPONS = {
+    fist:    { name: 'BARE HANDS',   cls: 'melee',  dmg: 7,  rate: .34, spread: 0,   range: 46,  clip: 0,  mag: 0,  heat: 1, col: '#dbe6ff' },
+    palm:    { name: 'PALM-SPIKE',   cls: 'melee',  dmg: 26, rate: .38, spread: 0,   range: 58,  clip: 0,  mag: 0,  heat: 2, col: '#ff2bd6' },
+    kestrel: { name: 'KESTREL-9',    cls: 'pistol', dmg: 15, rate: .17, spread: .05, range: 620, clip: 14, mag: 84, heat: 2, col: '#ffb020', spd: 1500 },
+    wasp:    { name: 'WASP SMG',     cls: 'smg',    dmg: 11, rate: .075,spread: .11, range: 520, clip: 32, mag: 190,heat: 3, col: '#ffb020', spd: 1420 },
+    longveil:{ name: 'LONGVEIL DMR', cls: 'rifle',  dmg: 34, rate: .34, spread: .015,range: 950, clip: 10, mag: 70, heat: 3, col: '#22f0ff', spd: 2100 },
+    breaker: { name: 'BREAKER-12',   cls: 'shotgun',dmg: 12, rate: .62, spread: .2,  range: 300, clip: 6,  mag: 40, heat: 3, col: '#ff3a55', pellets: 7, spd: 1150 },
+    arc:     { name: 'ARC-LANCE',    cls: 'energy', dmg: 26, rate: .28, spread: .02, range: 700, clip: 20, mag: 90, heat: 4, col: '#8a5cff', spd: 2600, pierce: 2 },
+    pacifier:{ name: 'PACIFIER',     cls: 'stun',   dmg: 4,  rate: .5,  spread: .04, range: 430, clip: 8,  mag: 40, heat: 0, col: '#39ff9e', spd: 1200, stun: 5 }
+  };
+
+  const IMPLANTS = {
+    optic:  { name: 'OPTICAL IMPLANT',   cost: 3200,  load: 2, up: 'Tags electronics, loot and hostiles through walls.',   down: 'Muzzle flashes blind you: +18% incoming damage in daylight.' },
+    neural: { name: 'NEURAL ACCELERATOR',cost: 6800,  load: 3, up: 'Hold SHIFT to slow time (drains charge).',              down: 'Charge regenerates 30% slower.' },
+    arm:    { name: 'ARM AUGMENT',       cost: 4400,  load: 2, up: 'Melee damage x2.2, doors forced open instantly.',       down: 'Fine motor loss: +25% weapon spread.' },
+    memory: { name: 'MEMORY CHIP',       cost: 2600,  load: 1, up: 'Contracts pay +18% and reveal their true employer.',    down: 'Recall bleed: heat decays 15% slower.' },
+    jack:   { name: 'SIGNAL JACK',       cost: 5200,  load: 3, up: 'Hack range x2, and vehicles can be hijacked remotely.', down: 'You ping the grid: patrols find you 20% faster.' },
+    ghost:  { name: 'GHOST MODULE',      cost: 7600,  load: 4, up: 'Digital visibility halved. Cameras rarely tag you.',    down: 'Hard on the heart: max vitals -15.' },
+    lungs:  { name: 'SYNTHETIC LUNGS',   cost: 3900,  load: 2, up: 'Immune to Blackwater smog. Sprint costs nothing.',      down: 'Cold blood: healing items are 40% weaker.' }
+  };
+
+  const VCLASS = {
+    compact:  { name: 'HATCH',      acc: 300, top: 320, grip: 3.1, mass: 1,   armor: 60,  col: ['#4d5a78', '#7a5a8d', '#3d6b6b'] },
+    sport:    { name: 'SPORT',      acc: 520, top: 520, grip: 3.9, mass: .92, armor: 55,  col: ['#ff2bd6', '#22f0ff', '#f4f6ff'] },
+    muscle:   { name: 'MUSCLE',     acc: 470, top: 460, grip: 2.5, mass: 1.3, armor: 95,  col: ['#8a1f2e', '#2b2b33', '#c9701f'] },
+    bike:     { name: 'BIKE',       acc: 640, top: 540, grip: 4.4, mass: .45, armor: 22,  col: ['#101018', '#8a5cff', '#39ff9e'] },
+    taxi:     { name: 'AUTO-CAB',   acc: 280, top: 300, grip: 3.0, mass: 1.1, armor: 65,  col: ['#ffb020'] },
+    truck:    { name: 'HAULER',     acc: 200, top: 260, grip: 1.9, mass: 2.4, armor: 190, col: ['#3a4152', '#5a4a3a'] },
+    armored:  { name: 'BULWARK',    acc: 330, top: 340, grip: 2.6, mass: 2.0, armor: 320, col: ['#1d2430'] },
+    police:   { name: 'WATCH CRUISER', acc: 500, top: 500, grip: 3.8, mass: 1.15, armor: 150, col: ['#0d1626'] },
+    exotic:   { name: 'PHASE-DRIVE', acc: 760, top: 640, grip: 5.0, mass: .8, armor: 70,  col: ['#8a5cff'] }
+  };
+  const VMODELS = {
+    compact: ['MOTH KV', 'PALLID 2', 'SEKI MINOR'], sport: ['VESPERTINE', 'HALO GT', 'ZERO/ONE'],
+    muscle: ['DOGMA 8', 'CATHEDRAL', 'BRUTE ROYALE'], bike: ['NEEDLE', 'WRAITH-X', 'SPARROWCUT'],
+    taxi: ['CIVIC AUTOCAB'], truck: ['ORE-MULE', 'LONGHAUL 9'], armored: ['BULWARK CV'],
+    police: ['WATCH INTERCEPTOR'], exotic: ['PHASE-DRIVE PROTO']
+  };
+
+  const RADIO = [
+    { id: 'off',   name: 'RADIO OFF',    tag: '',                     root: 0,  bpm: 0,   wave: 'sine',     scale: [] },
+    { id: 'cfm',   name: 'CYBERIA FM',   tag: 'electronic / 24h',     root: 55, bpm: 126, wave: 'sawtooth', scale: [0, 3, 5, 7, 10] },
+    { id: 'void',  name: 'VOIDWAVE',     tag: 'dark experimental',    root: 41, bpm: 84,  wave: 'triangle', scale: [0, 1, 5, 6, 8] },
+    { id: 'neon',  name: 'NEON STATIC',  tag: 'synthwave',            root: 49, bpm: 104, wave: 'square',   scale: [0, 2, 3, 7, 9] },
+    { id: 'wire',  name: 'CITYWIRE',     tag: 'news + satire',        root: 45, bpm: 92,  wave: 'sine',     scale: [0, 4, 7, 11] },
+    { id: 'u99',   name: 'UNDERGROUND 99',tag: 'pirate broadcast',    root: 36, bpm: 148, wave: 'sawtooth', scale: [0, 2, 5, 7, 10] }
+  ];
+  // CITYWIRE reads these between tracks. All fictional.
+  const NEWS = [
+    'Aether Corp announces its fourteenth "final" firmware update. Analysts call it brave.',
+    'City Watch confirms drones now issue fines for loitering, jaywalking and insufficient optimism.',
+    'The Undercity flooded again. Officials say the water is technically a feature.',
+    'A Blackwater freighter arrived empty. Customs declared it "spiritually full" and waved it through.',
+    'Influencer sells 40,000 shares in her own personality. Trading halted after she got tired.',
+    'Iron Saints deny stealing a bridge. Bridge remains missing.',
+    'Null Order claims responsibility for a sunrise. No corporation has disputed the claim.',
+    'Synth Cartel recalls a batch of arms. Customers asked to please stop waving.'
+  ];
+
+  const FIRST = ['Kade', 'Ivo', 'Mira', 'Sable', 'Ren', 'Ozz', 'Nyx', 'Juno', 'Halcyon', 'Bexx', 'Tarn', 'Vela',
+    'Dree', 'Solen', 'Ka', 'Wren', 'Onyx', 'Pyre', 'Mox', 'Lior', 'Sixx', 'Ada', 'Cyrus', 'Nell'];
+  const LAST = ['Vance', 'Okonkwo', 'Reyes', 'Ilves', 'Mbeki', 'Suh', 'Draeger', 'Nakamura', 'Voss', 'Adeyemi',
+    'Kirsanov', 'Delacroix', 'Wen', 'Ferro', 'Ossaba', 'Tan', 'Marchetti', 'Rooke', 'Ilinca', 'Zhou'];
+  const JOBS = ['ramen cook', 'clinic nurse', 'chip runner', 'dock loader', 'ad tuner', 'bar back', 'fixer',
+    'drone mechanic', 'street medic', 'data mule', 'transit dispatcher', 'scrap picker', 'night courier',
+    'security temp', 'noodle chemist', 'billboard climber', 'archive clerk', 'tattoo artist'];
+  const FEARS = ['drones', 'the tide', 'their landlord', 'being recognised', 'the Watch', 'silence',
+    'their old crew', 'clean rooms', 'debt collectors'];
+  const LIKES = ['cheap noodles', 'old vinyl', 'rain', 'bootleg firmware', 'stray cats', 'rooftop views',
+    'unlicensed coffee', 'analogue watches', 'other people\'s business'];
+
+  const BUSINESSES = [
+    { id: 'delivery', name: 'COURIER OUTFIT',   cost: 12000, inc: 190, dist: 'old',    desc: 'Legal-ish parcels. Steady, boring, safe.' },
+    { id: 'garage',   name: 'REPAIR GARAGE',    cost: 26000, inc: 380, dist: 'ind',    desc: 'Repairs your ride for free. Iron Saints approve.' },
+    { id: 'club',     name: 'NIGHTCLUB',        cost: 54000, inc: 820, dist: 'core',   desc: 'Cash-heavy. Attracts the wrong sort of attention.' },
+    { id: 'sec',      name: 'SECURITY FIRM',    cost: 78000, inc: 1150, dist: 'aether',desc: 'Sells order back to the people who broke it.' },
+    { id: 'broker',   name: 'INFO BROKERAGE',   cost: 96000, inc: 1500, dist: 'under', desc: 'Reveals contract employers and hides your heat.' },
+    { id: 'salvage',  name: 'SALVAGE YARD',     cost: 34000, inc: 500, dist: 'black',  desc: 'Turns wrecks into money. Smells like it, too.' }
+  ];
+
+  const PROPERTIES = [
+    { id: 'safe_old',   name: 'OLD CYBERIA WALKUP', cost: 8000,  dist: 'old',    kind: 'safehouse', desc: 'Sleep, save, change clothes to shed a witness description.' },
+    { id: 'garage_ind', name: 'BELT GARAGE',        cost: 21000, dist: 'ind',    kind: 'garage',    desc: 'Stores and repairs vehicles. Upgradeable to fabrication.' },
+    { id: 'loft_core',  name: 'NEON CORE LOFT',     cost: 62000, dist: 'core',   kind: 'safehouse', desc: 'Central, loud, watched. Wardrobe and heat-wash included.' },
+    { id: 'bunker_ws',  name: 'WASTELAND BUNKER',   cost: 45000, dist: 'waste',  kind: 'facility',  desc: 'Off-grid. Heat decays three times faster while inside.' }
+  ];
+
+  const GARAGE_TIERS = ['BASIC STORAGE', 'CUSTOMISATION BAY', 'ADVANCED FABRICATION', 'AUTONOMOUS DEVELOPMENT'];
+
+  const BRANDS = ['AETHER', 'SOMA-9', 'KYOTO NULL', 'GLASSJAW', 'VIVID ORGAN', 'PALE SUN', 'MOTHERBOARD MILK',
+    'HONEST DRONE', 'CHROME LOTUS', 'FIRST PERSON BANK', 'DEEPCUT', 'SUBLIME LOGISTICS'];
+  const ADS = ['UPGRADE YOUR REGRET', 'YOUR DATA IS SAFE WITH US*', 'BREATHE PREMIUM AIR', 'BE SOMEONE ELSE',
+    'NOW WITH FEWER OPINIONS', 'FINANCE YOUR SPINE', 'LOYALTY IS A FEATURE', 'SLEEP IS OPTIONAL',
+    'OWN NOTHING. FEEL EVERYTHING.', 'THE FUTURE, BUT SUBSCRIPTION'];
+
+  return { DISTRICTS, FACTIONS, RIVALS, BACKGROUNDS, WEAPONS, IMPLANTS, VCLASS, VMODELS, RADIO, NEWS,
+    FIRST, LAST, JOBS, FEARS, LIKES, BUSINESSES, PROPERTIES, GARAGE_TIERS, BRANDS, ADS };
+})();
+/* ------------------------------ City ------------------------------- */
+const City = (() => {
+  const CELL = 440, ROAD = 132, GRID = 18;
+  const SIZE = CELL * GRID;
+  let C = null;
+
+  function districtAt(i, j) {
+    const c = (GRID - 1) / 2;
+    if (j >= GRID - 2) return 'black';
+    if (i <= 1 || j <= 1 || i >= GRID - 2) return 'waste';
+    if (Math.abs(i - c) <= 2.5 && Math.abs(j - c) <= 2.5) return 'core';
+    if (i >= GRID * .62 && j <= GRID * .36) return 'aether';
+    if (i <= GRID * .30) return 'ind';
+    if (j >= GRID * .68) return 'old';
+    if (Math.abs(i - c) <= 5 && Math.abs(j - c) <= 5) return 'under';
+    return 'waste';
+  }
+
+  function build(seed) {
+    const r = Util.rng(seed);
+    const buildings = [], pois = [], blocks = [];
+    const waterY = (GRID - 1) * CELL + CELL * .35;
+
+    for (let j = 0; j < GRID; j++) for (let i = 0; i < GRID; i++) {
+      const d = districtAt(i, j), D = Data.DISTRICTS[d];
+      const bx = i * CELL + ROAD / 2, by = j * CELL + ROAD / 2;
+      const bw = CELL - ROAD, bh = CELL - ROAD;
+      blocks.push({ i, j, d, x: bx, y: by, w: bw, h: bh });
+      if (by > waterY) continue;                       // water: no build
+      if (d === 'waste' && r() < .55) continue;        // sparse outskirts
+      const cols = d === 'core' || d === 'aether' ? Util.rint(r, 1, 2) : Util.rint(r, 1, 3);
+      const rows = d === 'core' || d === 'aether' ? Util.rint(r, 1, 2) : Util.rint(r, 1, 3);
+      const alley = 16;
+      for (let cx = 0; cx < cols; cx++) for (let cy = 0; cy < rows; cy++) {
+        if (r() < (d === 'waste' ? .5 : .12)) continue; // lots / plazas
+        const w = (bw - alley * (cols - 1)) / cols, h = (bh - alley * (rows - 1)) / rows;
+        const x = bx + cx * (w + alley), y = by + cy * (h + alley);
+        const hgt = Util.lerp(D.hMin, D.hMax, r() * r() + .1);
+        const b = {
+          x, y, w, h, d, hgt,
+          hue: D.accent,
+          lit: r() < (D.wealth > 2 ? .92 : .6),
+          win: Util.rint(r, 2, 5),
+          ad: r() < (d === 'core' ? .55 : d === 'aether' ? .3 : .16) ? Util.pick(r, Data.ADS) : null,
+          brand: Util.pick(r, Data.BRANDS),
+          graf: (d === 'old' || d === 'under') && r() < .5
+        };
+        buildings.push(b);
+        // POIs attached to building faces
+        const px = x + w / 2, py = y + h + 8;
+        const roll = r();
+        if (d !== 'waste') {
+          if (roll < .06) pois.push(mk('vendor', px, py, 'ARMS KIOSK', b));
+          else if (roll < .11) pois.push(mk('clinic', px, py, 'STREET CLINIC', b));
+          else if (roll < .17) pois.push(mk('atm', px, py, 'CREDIT PILLAR', b));
+          else if (roll < .23) pois.push(mk('term', px, py, 'PUBLIC TERMINAL', b));
+          else if (roll < .28) pois.push(mk('food', px, py, 'NOODLE STAND', b));
+          else if (roll < .32 && (d === 'under' || d === 'old')) pois.push(mk('tunnel', px, py, 'TUNNEL MOUTH', b));
+          else if (roll < .36 && (d === 'under' || d === 'old' || d === 'ind')) pois.push(mk('chop', px, py, 'CHOP SHOP', b));
+          else if (roll < .40 && (d === 'core' || d === 'under')) pois.push(mk('clinicCyb', px, py, 'CHROME PARLOUR', b));
+        }
+      }
+    }
+
+    // fixed POIs: properties & businesses placed in their district
+    const placeIn = (dist, label, kind, ref) => {
+      const cand = blocks.filter(b => b.d === dist && b.y < waterY);
+      const blk = cand.length ? cand[Math.floor(r() * cand.length)] : blocks[0];
+      const p = mk(kind, blk.x + blk.w / 2, blk.y + blk.h + 10, label, null);
+      p.ref = ref; pois.push(p); return p;
+    };
+    Data.PROPERTIES.forEach(p => placeIn(p.dist, p.name, 'property', p.id));
+    Data.BUSINESSES.forEach(b => placeIn(b.dist, b.name, 'business', b.id));
+    placeIn('core', 'AETHER R&D — DEAD SIGNAL', 'story', 'dead_signal');
+    placeIn('under', 'THE VEIL — DEAD DROP', 'jobboard', 'veil');
+    placeIn('ind', 'IRON SAINTS — YARD', 'jobboard', 'saints');
+    placeIn('old', 'SYNTH CARTEL — BACK ROOM', 'jobboard', 'synth');
+    placeIn('waste', 'DRIFTER CAMP', 'jobboard', 'drift');
+    placeIn('black', 'BLACK CIRCUIT — PIER 7', 'jobboard', 'circuit');
+
+    // spatial hash for buildings
+    const hash = new Map();
+    const key = (cx, cy) => cx + ',' + cy;
+    for (const b of buildings) {
+      const x0 = Math.floor(b.x / CELL), x1 = Math.floor((b.x + b.w) / CELL);
+      const y0 = Math.floor(b.y / CELL), y1 = Math.floor((b.y + b.h) / CELL);
+      for (let cx = x0; cx <= x1; cx++) for (let cy = y0; cy <= y1; cy++) {
+        const k = key(cx, cy); if (!hash.has(k)) hash.set(k, []); hash.get(k).push(b);
+      }
+    }
+    C = { CELL, ROAD, GRID, SIZE, buildings, blocks, pois, hash, waterY, seed };
+    return C;
+  }
+
+  function mk(kind, x, y, label, b) { return { kind, x, y, label, b, used: 0 }; }
+
+  function get() { return C; }
+  function nearBuildings(x, y, pad) {
+    const out = [], p = pad || 0;
+    const x0 = Math.floor((x - p) / CELL), x1 = Math.floor((x + p) / CELL);
+    const y0 = Math.floor((y - p) / CELL), y1 = Math.floor((y + p) / CELL);
+    for (let cx = x0; cx <= x1; cx++) for (let cy = y0; cy <= y1; cy++) {
+      const a = C.hash.get(cx + ',' + cy); if (a) for (const b of a) if (out.indexOf(b) < 0) out.push(b);
+    }
+    return out;
+  }
+  const inRect = (x, y, b) => x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h;
+  function solidAt(x, y) {
+    if (y > C.waterY) return true;
+    if (x < 40 || y < 40 || x > SIZE - 40 || y > SIZE - 40) return true;
+    for (const b of nearBuildings(x, y, 4)) if (inRect(x, y, b)) return true;
+    return false;
+  }
+  // circle collision resolve: push entity out of building AABBs
+  function resolve(e, rad) {
+    if (e.y > C.waterY - rad) { e.y = C.waterY - rad; e.vy = Math.min(0, e.vy || 0); }
+    const lim = 30;
+    e.x = Util.clamp(e.x, lim, SIZE - lim); e.y = Util.clamp(e.y, lim, SIZE - lim);
+    let hit = null;
+    for (const b of nearBuildings(e.x, e.y, rad + 8)) {
+      const cx = Util.clamp(e.x, b.x, b.x + b.w), cy = Util.clamp(e.y, b.y, b.y + b.h);
+      const dx = e.x - cx, dy = e.y - cy, d2 = dx * dx + dy * dy;
+      if (d2 < rad * rad) {
+        const d = Math.sqrt(d2) || .001;
+        if (d2 < .0001) { e.y = b.y - rad; continue; }
+        const push = rad - d;
+        e.x += dx / d * push; e.y += dy / d * push; hit = b;
+      }
+    }
+    return hit;
+  }
+  // is the point on a road surface (used by traffic + wandering)
+  function onRoad(x, y) {
+    const mx = Math.abs(((x + CELL / 2) % CELL) - CELL / 2);
+    const my = Math.abs(((y + CELL / 2) % CELL) - CELL / 2);
+    return mx < ROAD / 2 || my < ROAD / 2;
+  }
+  const nodeXY = (i, j) => ({ x: i * CELL, y: j * CELL });
+  function nearestNode(x, y) {
+    return { i: Util.clamp(Math.round(x / CELL), 0, GRID - 1), j: Util.clamp(Math.round(y / CELL), 0, GRID - 1) };
+  }
+  function districtOf(x, y) {
+    const i = Util.clamp(Math.floor(x / CELL), 0, GRID - 1), j = Util.clamp(Math.floor(y / CELL), 0, GRID - 1);
+    return districtAt(i, j);
+  }
+  // find a walkable spawn point on a sidewalk near (x,y)
+  function spawnNear(x, y, rad, r) {
+    for (let k = 0; k < 40; k++) {
+      const a = r() * Util.TAU, d = rad * (.35 + r() * .65);
+      const px = Util.clamp(x + Math.cos(a) * d, 60, SIZE - 60), py = Util.clamp(y + Math.sin(a) * d, 60, SIZE - 60);
+      if (!solidAt(px, py) && py < C.waterY - 30) return { x: px, y: py };
+    }
+    return { x: Util.clamp(x + 90, 60, SIZE - 60), y: Util.clamp(y, 60, SIZE - 60) };
+  }
+  // a point centred in a driving lane, heading dir (0=+x,1=+y,2=-x,3=-y)
+  function lanePoint(i, j, dir) {
+    const off = ROAD * .24;
+    const p = nodeXY(i, j);
+    if (dir === 0) return { x: p.x, y: p.y + off };
+    if (dir === 2) return { x: p.x, y: p.y - off };
+    if (dir === 1) return { x: p.x - off, y: p.y };
+    return { x: p.x + off, y: p.y };
+  }
+  return { build, get, CELL, ROAD, GRID, SIZE, solidAt, resolve, onRoad, nearBuildings, inRect,
+    nearestNode, nodeXY, districtOf, districtAt, spawnNear, lanePoint };
+})();
+/* ------------------------------ State ------------------------------ */
+const G = {
+  t: 0, dt: 0, seed: 1337, started: false, paused: false, over: false,
+  city: null, rand: null,
+  player: null, peds: [], cars: [], bullets: [], drones: [], fx: [], pickups: [], citizens: [],
+  blocks: [], events: [], contracts: [], story: null,
+  clock: 20 * 60, day: 1, weather: { rain: .35, target: .35, fog: .2 },
+  heat: 0, heatSeen: 0, heatDecay: 0, lastCrimeAt: 0, evadeTimer: 0,
+  cam: { x: 0, y: 0, zoom: 1, shake: 0 },
+  keys: {}, mouse: { x: 0, y: 0, down: false, wx: 0, wy: 0 },
+  touch: { mx: 0, my: 0, fire: false },
+  radio: 0, prompt: null, log: [], objective: '—',
+  stats: { kills: 0, crimes: 0, contracts: 0, earned: 0, distance: 0 },
+  timeScale: 1
+};
+
+/* ------------------------------ Ent -------------------------------- */
+const Ent = (() => {
+  function makePlayer(look, bgId) {
+    const bg = Data.BACKGROUNDS.find(b => b.id === bgId) || Data.BACKGROUNDS[0];
+    const p = {
+      x: 0, y: 0, ang: 0, vx: 0, vy: 0, r: 13,
+      hp: 100, maxhp: 100, armor: 0, maxarmor: 100, cy: 100, maxcy: 100,
+      cash: bg.cash, bg: bg.id, perks: bg.perks, look,
+      wep: bg.start, weapons: { fist: true, [bg.start]: true },
+      ammo: { [bg.start]: Data.WEAPONS[bg.start].mag || 0 },
+      clip: { [bg.start]: Data.WEAPONS[bg.start].clip || 0 },
+      cool: 0, reload: 0, veh: null, sprint: 0, footstep: 0,
+      implants: [], load: 0, overload: 0, slowmo: false,
+      rep: {}, businesses: [], properties: [], garageTier: 0,
+      outfit: 0, witnessed: false, lastSafe: null, income: 0
+    };
+    for (const k in Data.FACTIONS) p.rep[k] = 0;
+    for (const k in (bg.rep || {})) p.rep[k] = bg.rep[k];
+    return p;
+  }
+
+  function citizen(r) {
+    const c = {
+      name: Util.pick(r, Data.FIRST) + ' ' + Util.pick(r, Data.LAST),
+      job: Util.pick(r, Data.JOBS), fear: Util.pick(r, Data.FEARS), like: Util.pick(r, Data.LIKES),
+      fac: r() < .34 ? Util.pick(r, Object.keys(Data.FACTIONS)) : null,
+      home: null, work: null, x: 0, y: 0, ped: null, mood: r(), alive: true, tale: null
+    };
+    const H = City.spawnNear(r() * City.SIZE, r() * City.SIZE, 300, r);
+    const W = City.spawnNear(r() * City.SIZE, r() * City.SIZE, 300, r);
+    c.home = H; c.work = W; c.x = H.x; c.y = H.y;
+    return c;
+  }
+
+  function ped(x, y, kind, r) {
+    r = r || Math.random;
+    const cols = ['#7fd7ff', '#ffb6f5', '#c9d4ff', '#ffd79a', '#a6ffd2', '#ff9d9d'];
+    const p = {
+      x, y, ang: r() * Util.TAU, vx: 0, vy: 0, r: 11, kind,
+      hp: kind === 'cop' ? 70 : kind === 'gang' ? 60 : 34, max: 70,
+      col: kind === 'cop' ? '#5a86ff' : kind === 'gang' ? '#ff6b9d' : cols[Math.floor(r() * cols.length)],
+      skin: ['#e8bd97', '#a8724d', '#6d4630', '#f0d2b6', '#4a2e21'][Math.floor(r() * 5)],
+      state: 'walk', tx: x, ty: y, think: 0, alert: 0, fire: 0, panic: 0, stun: 0,
+      wep: kind === 'cop' ? 'kestrel' : kind === 'gang' ? (r() < .4 ? 'wasp' : 'kestrel') : null,
+      fac: kind === 'cop' ? 'watch' : null, cit: null, dead: false, hostile: kind !== 'civ',
+      speed: kind === 'civ' ? 52 + r() * 26 : 92 + r() * 30, witness: 0
+    };
+    return p;
+  }
+
+  function car(x, y, clsId, r) {
+    r = r || Math.random;
+    const V = Data.VCLASS[clsId];
+    const c = {
+      x, y, ang: 0, vel: 0, steer: 0, cls: clsId, V,
+      model: Util.pick(r, Data.VMODELS[clsId] || ['UNIT']),
+      col: Util.pick(r, V.col), neon: r() < .3 ? Util.pick(r, ['#22f0ff', '#ff2bd6', '#8a5cff', '#39ff9e']) : null,
+      hp: V.armor, max: V.armor, w: clsId === 'bike' ? 16 : clsId === 'truck' ? 30 : 24,
+      l: clsId === 'bike' ? 30 : clsId === 'truck' ? 74 : 48,
+      plate: String.fromCharCode(65 + Math.floor(r() * 26)) + String.fromCharCode(65 + Math.floor(r() * 26)) +
+             '-' + Util.rint(r, 100, 999), ai: null, player: false, burn: 0, dead: false,
+      locked: r() < .18, alarm: 0, node: null, dir: 0, wait: 0, fuel: 100,
+      upg: { engine: 0, armor: 0, grip: 0 }
+    };
+    return c;
+  }
+
+  function drone(x, y, hostile) {
+    return { x, y, ang: 0, hp: 34, max: 34, hostile: hostile !== false, fire: 0, bob: Math.random() * 6, dead: false, scan: 0 };
+  }
+
+  function bullet(x, y, ang, w, owner, dmgMul) {
+    const W = Data.WEAPONS[w];
+    const spd = W.spd || 1400;
+    return { x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, life: (W.range || 500) / spd,
+      dmg: W.dmg * (dmgMul || 1), owner, col: W.col, pierce: W.pierce || 0, stun: W.stun || 0 };
+  }
+
+  function fx(x, y, kind, col, n) {
+    for (let i = 0; i < (n || 8); i++) {
+      const a = Math.random() * Util.TAU, s = 40 + Math.random() * 220;
+      G.fx.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: .25 + Math.random() * .5,
+        max: .75, col: col || '#ffb020', kind: kind || 'spark', sz: 1 + Math.random() * 2.4 });
+    }
+  }
+  function pop(x, y, text, col) {
+    G.fx.push({ x, y, vx: 0, vy: -34, life: 1.1, max: 1.1, col: col || '#fff', kind: 'text', text, sz: 12 });
+  }
+  return { makePlayer, citizen, ped, car, drone, bullet, fx, pop };
+})();
+
+/* ---------------------------- Player ------------------------------- */
+const Player = (() => {
+  const SPEED = 168;
+
+  function heat(amount, reason) {
+    const mult = (G.player.perks.heat || 1) * (Cyber.has('ghost') ? .55 : 1);
+    G.heat = Util.clamp(G.heat + amount * mult, 0, 6);
+    G.lastCrimeAt = G.t; G.heatDecay = 0;
+    G.stats.crimes++;
+    if (reason) UI.log(reason, '#ff3a55');
+  }
+
+  function damage(n, src) {
+    const p = G.player;
+    if (p.armor > 0) { const a = Math.min(p.armor, n * .74); p.armor -= a; n -= a; }
+    p.hp -= n;
+    G.cam.shake = Math.min(16, G.cam.shake + n * .35);
+    UI.hitflash(Math.min(.5, n / 90));
+    if (p.hp <= 0 && !G.over) Game.bust(src === 'cop' ? 'BUSTED' : 'WASTED');
+  }
+
+  function currentWeapon() { return Data.WEAPONS[G.player.wep]; }
+
+  function fire() {
+    const p = G.player, W = currentWeapon();
+    if (p.cool > 0 || p.reload > 0) return;
+    if (W.cls === 'melee') {
+      p.cool = W.rate;
+      const mul = (Cyber.has('arm') ? 2.2 : 1) * (p.perks.melee || 1);
+      let hitAny = false;
+      for (const q of G.peds) {
+        if (q.dead) continue;
+        if (Util.dist(p.x, p.y, q.x, q.y) < W.range) {
+          const a = Math.atan2(q.y - p.y, q.x - p.x);
+          if (Math.abs(Util.angDiff(p.ang, a)) < 1.1) {
+            hurtPed(q, W.dmg * mul, true); hitAny = true;
+            q.vx += Math.cos(a) * 240; q.vy += Math.sin(a) * 240;
+          }
+        }
+      }
+      Audio.sfx(hitAny ? 'melee' : 'swing');
+      if (hitAny) heat(.35, null);
+      return;
+    }
+    if ((p.clip[p.wep] | 0) <= 0) { reload(); return; }
+    p.cool = W.rate; p.clip[p.wep]--;
+    const spread = W.spread * (p.perks.spread || 1) * (Cyber.has('arm') ? 1.25 : 1) * (p.veh ? 1.7 : 1);
+    const n = W.pellets || 1;
+    for (let i = 0; i < n; i++) {
+      const a = p.ang + (Math.random() - .5) * spread * 2;
+      const b = Ent.bullet(p.x + Math.cos(p.ang) * 16, p.y + Math.sin(p.ang) * 16, a, p.wep, 'player');
+      G.bullets.push(b);
+    }
+    Ent.fx(p.x + Math.cos(p.ang) * 18, p.y + Math.sin(p.ang) * 18, 'spark', W.col, 3);
+    G.cam.shake = Math.min(10, G.cam.shake + (W.cls === 'shotgun' ? 6 : 2));
+    Audio.sfx(W.cls === 'energy' ? 'arc' : W.cls === 'shotgun' ? 'boom' : 'shot');
+    Police.noise(p.x, p.y, 620, W.cls === 'stun' ? 0 : .55);
+  }
+
+  function reload() {
+    const p = G.player, W = currentWeapon();
+    if (W.cls === 'melee' || p.reload > 0) return;
+    const need = W.clip - (p.clip[p.wep] | 0);
+    if (need <= 0 || (p.ammo[p.wep] | 0) <= 0) return;
+    p.reload = W.cls === 'shotgun' ? 1.35 : .95;
+    setTimeout(() => {
+      if (G.over) return;
+      const take = Math.min(need, p.ammo[p.wep] | 0);
+      p.clip[p.wep] = (p.clip[p.wep] | 0) + take; p.ammo[p.wep] -= take;
+    }, p.reload * 1000);
+    Audio.sfx('reload');
+  }
+
+  function swap(dir) {
+    const p = G.player;
+    const owned = Object.keys(Data.WEAPONS).filter(k => p.weapons[k]);
+    let i = owned.indexOf(p.wep);
+    i = (i + (dir || 1) + owned.length) % owned.length;
+    p.wep = owned[i]; p.reload = 0;
+    UI.refreshWeapon();
+  }
+
+  function enterExit() {
+    const p = G.player;
+    if (p.veh) {
+      const v = p.veh;
+      v.player = false; v.ai = null; p.veh = null;
+      const a = v.ang + Math.PI / 2;
+      p.x = v.x + Math.cos(a) * 34; p.y = v.y + Math.sin(a) * 34;
+      City.resolve(p, p.r);
+      UI.log('Left the ' + v.model + '.', '#6d7a9c');
+      return;
+    }
+    let best = null, bd = 70 * 70;
+    for (const v of G.cars) {
+      if (v.dead) continue;
+      const d = Util.dist2(p.x, p.y, v.x, v.y);
+      if (d < bd) { bd = d; best = v; }
+    }
+    if (!best) return;
+    if (best.locked && !(p.perks.hotwire)) {
+      const t = 1.2;
+      UI.log('Hotwiring ' + best.model + '…', '#ffb020');
+      best.alarm = 1; heat(.4, 'Vehicle alarm tripped.');
+      setTimeout(() => { if (!G.over) board(best); }, t * 1000);
+      return;
+    }
+    board(best);
+  }
+  function board(v) {
+    const p = G.player;
+    if (v.dead) return;
+    if (v.ai) { // eject driver
+      const d = v.ai; v.ai = null;
+      d.x = v.x + Math.cos(v.ang + Math.PI / 2) * 34; d.y = v.y + Math.sin(v.ang + Math.PI / 2) * 34;
+      d.state = 'flee'; d.panic = 6; G.peds.push(d);
+      heat(1.1, 'Carjacking witnessed.');
+      Factions.shift('watch', -2);
+    } else if (v.locked) heat(.6, 'Grand theft auto.');
+    v.player = true; p.veh = v; p.x = v.x; p.y = v.y;
+    UI.log('Commandeered ' + v.model + ' · ' + v.plate, '#22f0ff');
+    Audio.sfx('door');
+  }
+
+  function driveVehicle(dt, ix, iy) {
+    const p = G.player, v = p.veh, V = v.V;
+    const grip = V.grip * (p.perks.grip || 1) * (1 + v.upg.grip * .12) * (G.weather.rain > .5 ? .86 : 1);
+    const acc = V.acc * (1 + v.upg.engine * .18);
+    const top = V.top * (1 + v.upg.engine * .1);
+    const fwd = -iy;
+    v.vel += fwd * acc * dt;
+    if (Math.abs(fwd) < .05) v.vel *= (1 - 1.4 * dt);
+    v.vel = Util.clamp(v.vel, -top * .45, top);
+    const steerAuth = Util.clamp(Math.abs(v.vel) / 130, 0, 1);
+    v.steer = Util.lerp(v.steer, ix, Math.min(1, dt * 9));
+    v.ang += v.steer * steerAuth * dt * (grip * .62) * (v.vel < 0 ? -1 : 1);
+    const nx = v.x + Math.cos(v.ang) * v.vel * dt, ny = v.y + Math.sin(v.ang) * v.vel * dt;
+    v.x = nx; v.y = ny;
+    const hit = City.resolve(v, v.l * .42);
+    if (hit) {
+      const sp = Math.abs(v.vel);
+      if (sp > 120) {
+        const dmg = sp * .07 / (1 + v.upg.armor * .5) / (p.perks.vArmor || 1);
+        v.hp -= dmg; damage(dmg * .3); Ent.fx(v.x, v.y, 'spark', '#ffb020', 10);
+        Audio.sfx('crash'); G.cam.shake = Math.min(22, G.cam.shake + sp * .05);
+        Police.noise(v.x, v.y, 400, .2);
+      }
+      v.vel *= (sp > 90 ? -.2 : .55);   // fast impacts bounce, slow scrapes just drag
+    }
+    // ram peds & cars
+    for (const q of G.peds) {
+      if (q.dead) continue;
+      if (Util.dist2(v.x, v.y, q.x, q.y) < 900 && Math.abs(v.vel) > 60) {
+        hurtPed(q, Math.abs(v.vel) * .22, true);
+        q.vx += Math.cos(v.ang) * Math.abs(v.vel) * .9; q.vy += Math.sin(v.ang) * Math.abs(v.vel) * .9;
+        heat(1.0, 'Vehicular assault.'); v.vel *= .82;
+      }
+    }
+    for (const o of G.cars) {
+      if (o === v || o.dead) continue;
+      if (Util.dist2(v.x, v.y, o.x, o.y) < 2600) {
+        const a = Math.atan2(o.y - v.y, o.x - v.x), sp = Math.abs(v.vel);
+        o.x += Math.cos(a) * 3; o.y += Math.sin(a) * 3; o.vel += sp * .1;
+        if (sp > 150) { o.hp -= sp * .05; v.hp -= sp * .03; Ent.fx((v.x + o.x) / 2, (v.y + o.y) / 2, 'spark', '#fff', 8); Audio.sfx('crash'); }
+        v.vel *= .72;
+      }
+    }
+    p.x = v.x; p.y = v.y; p.ang = v.ang;
+    G.stats.distance += Math.abs(v.vel) * dt;
+    if (v.hp <= 0 && !v.dead) { v.burn = 3; v.dead = true; }
+  }
+
+  function hurtPed(q, dmg, byPlayer) {
+    if (q.dead) return;
+    q.hp -= dmg;
+    Ent.fx(q.x, q.y, 'blood', '#ff3a55', 5);
+    if (byPlayer) {
+      q.state = 'combat'; q.alert = 1; q.target = 'player';
+      if (q.kind === 'civ') { q.state = 'flee'; q.panic = 8; }
+      Police.noise(q.x, q.y, 420, .25);
+    }
+    if (q.hp <= 0) {
+      q.dead = true; q.deadT = 4;
+      Ent.fx(q.x, q.y, 'blood', '#8a1230', 12);
+      if (byPlayer) {
+        G.stats.kills++;
+        Player.heat(q.kind === 'cop' ? 1.8 : q.kind === 'gang' ? .7 : 1.4,
+          q.kind === 'cop' ? 'Watch officer down. Escalating.' : 'Homicide reported.');
+        if (q.fac) Factions.shift(q.fac, -6);
+        if (q.cit) { q.cit.alive = false; }
+        Missions.onKill(q);
+      }
+    }
+  }
+
+  function update(dt) {
+    const p = G.player;
+    p.cool = Math.max(0, p.cool - dt);
+    p.reload = Math.max(0, p.reload - dt);
+    // input vector
+    let ix = 0, iy = 0;
+    if (G.keys['a'] || G.keys['arrowleft']) ix -= 1;
+    if (G.keys['d'] || G.keys['arrowright']) ix += 1;
+    if (G.keys['w'] || G.keys['arrowup']) iy -= 1;
+    if (G.keys['s'] || G.keys['arrowdown']) iy += 1;
+    ix += G.touch.mx; iy += G.touch.my;
+    ix = Util.clamp(ix, -1, 1); iy = Util.clamp(iy, -1, 1);
+
+    if (p.veh) { driveVehicle(dt, ix, iy); }
+    else {
+      const spr = (G.keys['shift'] && !Cyber.has('neural')) ? 1.42 : 1;
+      const sp = SPEED * (p.perks.speed || 1) * spr * (p.overload > 0 ? .8 : 1);
+      const m = Math.hypot(ix, iy) || 1;
+      p.vx = Util.lerp(p.vx, ix / m * sp, Math.min(1, dt * 16));
+      p.vy = Util.lerp(p.vy, iy / m * sp, Math.min(1, dt * 16));
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      City.resolve(p, p.r);
+      if (Math.hypot(p.vx, p.vy) > 30) {
+        p.footstep -= dt; if (p.footstep < 0) { p.footstep = .34; Audio.sfx('step'); }
+        G.stats.distance += Math.hypot(p.vx, p.vy) * dt;
+      }
+      // aim
+      p.ang = Math.atan2(G.mouse.wy - p.y, G.mouse.wx - p.x);
+      if (Input.isTouch && (Math.abs(ix) + Math.abs(iy)) > .1) p.ang = Math.atan2(iy, ix);
+    }
+    // firing
+    if ((G.mouse.down || G.touch.fire || G.keys[' ']) && !G.paused) fire();
+    // charge regen / slow-mo
+    const regen = 9 * (Cyber.has('neural') ? .7 : 1) * (p.overload > 0 ? .3 : 1);
+    if (p.slowmo && Cyber.has('neural')) {
+      p.cy -= 26 * dt; G.timeScale = .42;
+      if (p.cy <= 0) { p.slowmo = false; G.timeScale = 1; }
+    } else { G.timeScale = Util.lerp(G.timeScale, 1, dt * 6); p.cy = Math.min(p.maxcy, p.cy + regen * dt); }
+    if (p.overload > 0) { p.overload -= dt; if (Math.random() < dt * 2) Ent.fx(p.x, p.y, 'spark', '#8a5cff', 2); }
+    if (p.hp < p.maxhp * .3 && Math.random() < dt * .6) Ent.fx(p.x, p.y, 'blood', '#8a1230', 1);
+  }
+  return { update, fire, reload, swap, enterExit, damage, heat, hurtPed, currentWeapon, board };
+})();
+/* ------------------------------ World ------------------------------ */
+const World = (() => {
+  const STREAM = 1500, DESPAWN = 2100;
+  const MAX_PEDS = 46, MAX_CARS = 26;
+
+  function seedCitizens(n) {
+    const r = Util.rng(G.seed ^ 0x9e3779b9);
+    G.citizens = [];
+    for (let i = 0; i < n; i++) G.citizens.push(Ent.citizen(r));
+  }
+
+  // abstract simulation: citizens move toward their scheduled destination even off-screen
+  function simCitizens(dt) {
+    const hour = (G.clock / 60) % 24;
+    for (const c of G.citizens) {
+      if (!c.alive) continue;
+      const dest = (hour > 8 && hour < 19) ? c.work : c.home;
+      if (c.ped) { c.x = c.ped.x; c.y = c.ped.y; continue; }
+      const d = Util.dist(c.x, c.y, dest.x, dest.y);
+      if (d > 12) {
+        const s = 44 * dt * 4; // off-screen citizens travel faster (abstracted)
+        c.x += (dest.x - c.x) / d * s; c.y += (dest.y - c.y) / d * s;
+      }
+    }
+  }
+
+  function pedDensity(d) {
+    return d === 'core' ? 1 : d === 'aether' ? .55 : d === 'under' ? .85 : d === 'old' ? .8 :
+           d === 'ind' ? .5 : d === 'black' ? .45 : .18;
+  }
+
+  function stream(dt) {
+    const p = G.player, r = Math.random;
+    const dist = City.districtOf(p.x, p.y);
+    const dens = pedDensity(dist);
+    const hour = (G.clock / 60) % 24;
+    const night = (hour < 6 || hour > 21) ? .7 : 1;
+
+    // materialise nearby citizens
+    for (const c of G.citizens) {
+      if (!c.alive || c.ped) continue;
+      if (Util.dist2(c.x, c.y, p.x, p.y) < STREAM * STREAM * .5) {
+        const q = Ent.ped(c.x, c.y, 'civ', r);
+        q.cit = c; c.ped = q; q.col = '#c9d4ff'; q.fac = c.fac;
+        G.peds.push(q);
+      }
+    }
+    // filler population
+    const want = Math.round(MAX_PEDS * dens * night);
+    let civs = 0; for (const q of G.peds) if (q.kind === 'civ' && !q.dead) civs++;
+    for (let k = civs; k < want; k++) {
+      const s = City.spawnNear(p.x, p.y, STREAM * .92, r);
+      if (Util.dist2(s.x, s.y, p.x, p.y) < 340 * 340) continue;
+      const gang = dist === 'under' || dist === 'old' ? r() < .22 : r() < .05;
+      G.peds.push(Ent.ped(s.x, s.y, gang ? 'gang' : 'civ', r));
+    }
+    // traffic
+    let live = 0; for (const v of G.cars) if (!v.dead && !v.player) live++;
+    const wantCars = Math.round(MAX_CARS * (dist === 'waste' ? .35 : dist === 'core' ? 1 : .7) * night);
+    for (let k = live; k < wantCars; k++) spawnTraffic(p, r);
+
+    // despawn far entities
+    for (const q of G.peds) {
+      if (q.protect) continue;
+      if (Util.dist2(q.x, q.y, p.x, p.y) > DESPAWN * DESPAWN) {
+        if (q.cit) { q.cit.x = q.x; q.cit.y = q.y; q.cit.ped = null; }
+        q.remove = true;
+      }
+    }
+    G.peds = G.peds.filter(q => !q.remove && !(q.dead && q.deadT <= 0));
+    G.cars = G.cars.filter(v => {
+      if (v.player || v.mission) return true;
+      if (Util.dist2(v.x, v.y, p.x, p.y) > DESPAWN * DESPAWN) return false;
+      return !(v.dead && v.burn <= 0);
+    });
+    G.drones = G.drones.filter(d => !d.dead && Util.dist2(d.x, d.y, p.x, p.y) < DESPAWN * DESPAWN);
+  }
+
+  function spawnTraffic(p, r) {
+    const n = City.nearestNode(p.x + (r() - .5) * STREAM * 1.6, p.y + (r() - .5) * STREAM * 1.6);
+    if (n.i < 1 || n.j < 1 || n.i > City.GRID - 2 || n.j > City.GRID - 2) return;
+    const pt = City.nodeXY(n.i, n.j);
+    if (pt.y > City.get().waterY - 100) return;
+    if (Util.dist2(pt.x, pt.y, p.x, p.y) < 500 * 500) return;
+    const dist = City.districtOf(pt.x, pt.y);
+    const pool = dist === 'aether' ? ['sport', 'sport', 'taxi', 'armored', 'compact']
+      : dist === 'ind' ? ['truck', 'compact', 'muscle', 'truck']
+      : dist === 'core' ? ['taxi', 'sport', 'compact', 'bike', 'compact']
+      : dist === 'waste' ? ['muscle', 'truck', 'bike']
+      : ['compact', 'muscle', 'bike', 'taxi'];
+    const cls = Util.pick(r, pool);
+    const dir = Math.floor(r() * 4);
+    const lp = City.lanePoint(n.i, n.j, dir);
+    const v = Ent.car(lp.x, lp.y, cls, r);
+    v.ang = dir * Math.PI / 2;
+    v.node = n; v.dir = dir; v.vel = 90 + r() * 60;
+    v.ai = Ent.ped(lp.x, lp.y, 'civ', r);
+    G.cars.push(v);
+  }
+
+  /* ---- traffic AI: follow the road graph node to node ---- */
+  function driveAI(v, dt) {
+    if (v.player || v.dead) return;
+    if (!v.node) v.node = City.nearestNode(v.x, v.y);
+    const tgt = City.lanePoint(v.node.i, v.node.j, v.dir);
+    const d = Util.dist(v.x, v.y, tgt.x, tgt.y);
+    if (d < 46) {
+      // choose next node, prefer straight, no U-turn
+      const opts = [];
+      const dd = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+      for (let k = 0; k < 4; k++) {
+        if (k === (v.dir + 2) % 4) continue;
+        const ni = v.node.i + dd[k][0], nj = v.node.j + dd[k][1];
+        if (ni < 1 || nj < 1 || ni > City.GRID - 2 || nj > City.GRID - 2) continue;
+        const pt = City.nodeXY(ni, nj);
+        if (pt.y > City.get().waterY - 90) continue;
+        opts.push({ k, ni, nj, w: k === v.dir ? 4 : 1 });
+      }
+      if (opts.length) {
+        let tw = 0; for (const o of opts) tw += o.w;
+        let s = Math.random() * tw, ch = opts[0];
+        for (const o of opts) { s -= o.w; if (s <= 0) { ch = o; break; } }
+        v.dir = ch.k; v.node = { i: ch.ni, j: ch.nj };
+      } else { v.dir = (v.dir + 2) % 4; }
+    }
+    const want = Math.atan2(tgt.y - v.y, tgt.x - v.x);
+    const diff = Util.angDiff(v.ang, want);
+    v.ang += Util.clamp(diff, -2.6 * dt, 2.6 * dt);
+    // obstacle / traffic-light logic
+    let target = v.V.top * .42 * (v.chase ? 2.1 : 1);
+    const ax = v.x + Math.cos(v.ang) * 62, ay = v.y + Math.sin(v.ang) * 62;
+    for (const o of G.cars) {
+      if (o === v || o.dead) continue;
+      if (Util.dist2(ax, ay, o.x, o.y) < 3600) { target = Math.min(target, Math.max(0, o.vel * .7)); }
+    }
+    if (!v.chase) for (const q of G.peds) {
+      if (q.dead) continue;
+      if (Util.dist2(ax, ay, q.x, q.y) < 1400) target = 0;
+    }
+    if (G.trafficHack > 0 && Util.dist2(v.x, v.y, G.player.x, G.player.y) < 700 * 700) target = 0;
+    v.vel = Util.lerp(v.vel, target, Math.min(1, dt * (target < v.vel ? 3.4 : 1.6)));
+    v.x += Math.cos(v.ang) * v.vel * dt; v.y += Math.sin(v.ang) * v.vel * dt;
+    const hit = City.resolve(v, v.l * .4);
+    if (hit) { v.vel *= .3; v.node = City.nearestNode(v.x, v.y); }
+    // run over peds
+    if (Math.abs(v.vel) > 100) for (const q of G.peds) {
+      if (q.dead || q === v.ai) continue;
+      if (Util.dist2(v.x, v.y, q.x, q.y) < 700) { Player.hurtPed(q, 40, false); q.state = 'flee'; q.panic = 6; }
+    }
+    if (v.hp <= 0 && !v.dead) { v.dead = true; v.burn = 3; if (v.ai) { v.ai.x = v.x; v.ai.y = v.y; v.ai.state = 'flee'; v.ai.panic = 8; G.peds.push(v.ai); v.ai = null; } }
+  }
+
+  /* ---- pedestrian AI ---- */
+  function pedAI(q, dt) {
+    const p = G.player;
+    if (q.dead) { q.deadT -= dt; return; }
+    if (q.stun > 0) { q.stun -= dt; q.vx *= .9; q.vy *= .9; q.x += q.vx * dt; q.y += q.vy * dt; City.resolve(q, q.r); return; }
+    q.think -= dt;
+    const dToP = Util.dist(q.x, q.y, p.x, p.y);
+
+    // witnessing crimes
+    if (q.kind === 'civ' && dToP < 320 && G.heat > 0 && G.t - G.lastCrimeAt < 2.5) {
+      q.witness += dt;
+      if (q.witness > .6 && q.state !== 'flee') { q.state = 'flee'; q.panic = 7; Ent.pop(q.x, q.y - 18, '!', '#ff3a55');
+        if (Math.random() < .35) { Police.noise(q.x, q.y, 900, .3); UI.log((q.cit ? q.cit.name : 'A witness') + ' is calling it in.', '#ffb020'); } }
+    }
+    // hostility check for gangs
+    if (q.kind === 'gang' && q.state === 'walk' && dToP < 260) {
+      const rep = q.fac ? (G.player.rep[q.fac] | 0) : 0;
+      if (rep < -25 && Math.random() < dt * .8) { q.state = 'combat'; q.target = 'player'; Ent.pop(q.x, q.y - 18, 'HOSTILE', '#ff3a55'); }
+    }
+
+    if (q.state === 'combat' || (q.kind === 'cop' && G.heat >= 1 && dToP < 900)) {
+      combatPed(q, dt, dToP);
+    } else if (q.state === 'flee') {
+      q.panic -= dt;
+      const a = Math.atan2(q.y - p.y, q.x - p.x);
+      q.tx = q.x + Math.cos(a) * 220; q.ty = q.y + Math.sin(a) * 220;
+      moveTo(q, dt, q.speed * 1.6);
+      if (q.panic <= 0) { q.state = 'walk'; q.witness = 0; }
+    } else {
+      if (q.think <= 0) {
+        q.think = 2 + Math.random() * 4;
+        if (q.cit) {
+          const hour = (G.clock / 60) % 24;
+          const dest = (hour > 8 && hour < 19) ? q.cit.work : q.cit.home;
+          const far = Util.dist(q.x, q.y, dest.x, dest.y);
+          if (far > 60) { const a = Math.atan2(dest.y - q.y, dest.x - q.x);
+            q.tx = q.x + Math.cos(a) * 190; q.ty = q.y + Math.sin(a) * 190; }
+          else { const s = City.spawnNear(q.x, q.y, 90, Math.random); q.tx = s.x; q.ty = s.y; }
+        } else {
+          const s = City.spawnNear(q.x, q.y, 240, Math.random); q.tx = s.x; q.ty = s.y;
+        }
+      }
+      moveTo(q, dt, q.speed);
+    }
+  }
+
+  function moveTo(q, dt, sp) {
+    const d = Util.dist(q.x, q.y, q.tx, q.ty);
+    if (d > 8) {
+      const a = Math.atan2(q.ty - q.y, q.tx - q.x);
+      q.ang = a;
+      q.vx = Util.lerp(q.vx, Math.cos(a) * sp, Math.min(1, dt * 6));
+      q.vy = Util.lerp(q.vy, Math.sin(a) * sp, Math.min(1, dt * 6));
+    } else { q.vx *= .86; q.vy *= .86; }
+    q.x += q.vx * dt; q.y += q.vy * dt;
+    const hit = City.resolve(q, q.r);
+    if (hit) { // slide around obstacles
+      const a = Math.atan2(q.ty - q.y, q.tx - q.x) + (Math.random() < .5 ? 1.3 : -1.3);
+      q.tx = q.x + Math.cos(a) * 160; q.ty = q.y + Math.sin(a) * 160; q.think = 1.4;
+    }
+  }
+
+  function combatPed(q, dt, dToP) {
+    const p = G.player;
+    q.alert = 1;
+    // give up if the trail goes cold — chases should be escapable
+    const canSee = dToP < 640 && lineClear(q.x, q.y, p.x, p.y);
+    q.lost = canSee ? 0 : (q.lost || 0) + dt;
+    if (q.lost > 7 && q.kind === 'cop') {
+      q.state = 'walk'; q.lost = 0; q.think = 0;
+      const s = City.spawnNear(q.x, q.y, 400, Math.random); q.tx = s.x; q.ty = s.y;
+      return;
+    }
+    const ideal = q.kind === 'cop' ? 210 : 170;
+    const a = Math.atan2(p.y - q.y, p.x - q.x);
+    q.ang = a;
+    if (dToP > ideal + 40) { q.tx = p.x; q.ty = p.y; moveTo(q, dt, q.speed * 1.25); }
+    else if (dToP < ideal - 60) { q.tx = q.x - Math.cos(a) * 120; q.ty = q.y - Math.sin(a) * 120; moveTo(q, dt, q.speed); }
+    else { // strafe
+      q.tx = q.x + Math.cos(a + Math.PI / 2) * 90 * (q.strafe || 1);
+      q.ty = q.y + Math.sin(a + Math.PI / 2) * 90 * (q.strafe || 1);
+      if (Math.random() < dt) q.strafe = -(q.strafe || 1);
+      moveTo(q, dt, q.speed * .7);
+    }
+    q.fire -= dt;
+    if (q.fire <= 0 && dToP < 620 && q.wep && lineClear(q.x, q.y, p.x, p.y)) {
+      q.fire = .55 + Math.random() * .7;
+      const W = Data.WEAPONS[q.wep];
+      const ang = a + (Math.random() - .5) * .16;
+      const b = Ent.bullet(q.x + Math.cos(ang) * 14, q.y + Math.sin(ang) * 14, ang, q.wep, q);
+      b.dmg *= q.kind === 'cop' ? .8 : .62;
+      G.bullets.push(b);
+      Audio.sfx('shot', .5);
+      Ent.fx(q.x + Math.cos(ang) * 16, q.y + Math.sin(ang) * 16, 'spark', W.col, 2);
+    }
+  }
+
+  function lineClear(x0, y0, x1, y1) {
+    const steps = Math.min(24, Math.ceil(Util.dist(x0, y0, x1, y1) / 40));
+    for (let i = 1; i < steps; i++) {
+      const t = i / steps;
+      if (City.solidAt(Util.lerp(x0, x1, t), Util.lerp(y0, y1, t))) return false;
+    }
+    return true;
+  }
+
+  /* ---- bullets ---- */
+  function bullets(dt) {
+    const p = G.player;
+    for (const b of G.bullets) {
+      const steps = 2;
+      for (let s = 0; s < steps && b.life > 0; s++) {
+        const sdt = dt / steps;
+        b.x += b.vx * sdt; b.y += b.vy * sdt; b.life -= sdt;
+        if (City.solidAt(b.x, b.y)) { Ent.fx(b.x, b.y, 'spark', b.col, 4); b.life = 0; Audio.sfx('ric', .25); break; }
+        if (b.owner === 'player') {
+          for (const q of G.peds) {
+            if (q.dead) continue;
+            if (Util.dist2(b.x, b.y, q.x, q.y) < 200) {
+              if (b.stun) { q.stun = b.stun; q.state = 'walk'; Ent.pop(q.x, q.y - 16, 'STUNNED', '#39ff9e'); }
+              else Player.hurtPed(q, b.dmg, true);
+              if (b.pierce > 0) b.pierce--; else b.life = 0;
+              break;
+            }
+          }
+          for (const v of G.cars) {
+            if (v.dead || v.player || b.life <= 0) continue;
+            if (Util.dist2(b.x, b.y, v.x, v.y) < (v.l * .4) * (v.l * .4)) {
+              v.hp -= b.dmg; Ent.fx(b.x, b.y, 'spark', '#ffb020', 4);
+              if (v.hp <= 0) { v.dead = true; v.burn = 3; Player.heat(.5, null); }
+              b.life = 0; break;
+            }
+          }
+          for (const d of G.drones) {
+            if (d.dead || b.life <= 0) continue;
+            if (Util.dist2(b.x, b.y, d.x, d.y) < 260) {
+              d.hp -= b.dmg;
+              if (d.hp <= 0) { d.dead = true; Ent.fx(d.x, d.y, 'spark', '#22f0ff', 16); Audio.sfx('boom'); UI.log('Drone destroyed.', '#22f0ff'); }
+              b.life = 0; break;
+            }
+          }
+        } else {
+          const rr = p.veh ? 26 : 15;
+          if (Util.dist2(b.x, b.y, p.x, p.y) < rr * rr) {
+            if (p.veh) { p.veh.hp -= b.dmg * .7; Player.damage(b.dmg * .25, b.owner && b.owner.kind); }
+            else Player.damage(b.dmg, b.owner && b.owner.kind);
+            Ent.fx(b.x, b.y, 'blood', '#ff3a55', 5); b.life = 0; break;
+          }
+        }
+      }
+    }
+    G.bullets = G.bullets.filter(b => b.life > 0);
+  }
+
+  function update(dt) {
+    stream(dt);
+    simCitizens(dt);
+    for (const q of G.peds) pedAI(q, dt);
+    for (const v of G.cars) {
+      if (v.dead) { v.burn -= dt; if (v.burn > 0 && Math.random() < dt * 12) Ent.fx(v.x, v.y, 'fire', '#ff7a3d', 2); continue; }
+      driveAI(v, dt);
+    }
+    bullets(dt);
+    for (const f of G.fx) { f.life -= dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vx *= .93; f.vy *= .93; }
+    G.fx = G.fx.filter(f => f.life > 0);
+    if (G.trafficHack > 0) G.trafficHack -= dt;
+  }
+  return { update, seedCitizens, lineClear, spawnTraffic, moveTo };
+})();
+/* ------------------------------ Police ----------------------------- */
+const Police = (() => {
+  let spawnCd = 0, lastKnown = { x: 0, y: 0 }, searchT = 0, blockT = 0;
+  const LEVELS = ['CLEAR', 'PATROL SWEEP', 'ACTIVE SEARCH', 'ROADBLOCKS + DRONES',
+    'SPECIAL RESPONSE', 'CITYWIDE SURVEILLANCE', 'ELITE CYBER-SECURITY'];
+
+  function label() { return LEVELS[Math.min(6, Math.floor(G.heat))]; }
+
+  function noise(x, y, rad, add) {
+    for (const q of G.peds) {
+      if (q.kind !== 'cop' || q.dead) continue;
+      if (Util.dist2(q.x, q.y, x, y) < rad * rad) { q.state = 'combat'; q.alert = 1; seen(); }
+    }
+    if (add) Player.heat(add, null);
+  }
+  function seen() { G.heatSeen = G.t; searchT = 0; lastKnown.x = G.player.x; lastKnown.y = G.player.y; }
+
+  function visible() {
+    const p = G.player;
+    const lvl = Math.floor(G.heat);
+    if (lvl >= 5) return true;                                   // citywide surveillance
+    for (const q of G.peds) {
+      if (q.kind !== 'cop' || q.dead) continue;
+      const d = Util.dist(q.x, q.y, p.x, p.y);
+      const range = 460 * (Cyber.has('jack') ? 1.2 : 1) * (Cyber.has('ghost') ? .7 : 1);
+      if (d < range && World.lineClear(q.x, q.y, p.x, p.y)) return true;
+    }
+    for (const d of G.drones) if (!d.dead && Util.dist(d.x, d.y, p.x, p.y) < 520) return true;
+    for (const v of G.cars) if (v.chase && !v.dead && Util.dist(v.x, v.y, p.x, p.y) < 500) return true;
+    return false;
+  }
+
+  function copCar(x, y) {
+    const v = Ent.car(x, y, Math.floor(G.heat) >= 6 ? 'armored' : 'police', Math.random);
+    v.col = '#0d1626'; v.neon = '#ff3a55'; v.chase = true; v.node = City.nearestNode(x, y);
+    v.ai = Ent.ped(x, y, 'cop', Math.random);
+    v.siren = 0;
+    G.cars.push(v);
+    return v;
+  }
+
+  function spawnResponse(dt) {
+    const p = G.player, lvl = Math.floor(G.heat);
+    spawnCd -= dt;
+    if (lvl < 1 || spawnCd > 0) return;
+    if (G.evadeTimer > 6) return;   // you have broken line of sight — stop feeding the chase
+    spawnCd = Math.max(2.2, 8 - lvl * 1.05);
+    let cops = 0, cruisers = 0;
+    for (const q of G.peds) if (q.kind === 'cop' && !q.dead) cops++;
+    for (const v of G.cars) if (v.chase && !v.dead) cruisers++;
+    const wantCops = [0, 2, 4, 6, 8, 10, 13][lvl];
+    const wantCars = [0, 0, 1, 2, 3, 4, 5][lvl];
+    const wantDrones = [0, 0, 0, 2, 3, 4, 6][lvl];
+
+    if (cops < wantCops) {
+      const s = City.spawnNear(p.x, p.y, 900 + Math.random() * 300, Math.random);
+      if (Util.dist2(s.x, s.y, p.x, p.y) > 480 * 480) {
+        const q = Ent.ped(s.x, s.y, 'cop', Math.random);
+        if (lvl >= 4) { q.wep = 'longveil'; q.hp = 110; q.col = '#2b3f8a'; }
+        if (lvl >= 6) { q.wep = 'arc'; q.hp = 150; q.col = '#8a5cff'; }
+        q.state = 'combat'; q.tx = lastKnown.x; q.ty = lastKnown.y;
+        G.peds.push(q);
+      }
+    }
+    if (cruisers < wantCars) {
+      const s = City.spawnNear(p.x, p.y, 1200, Math.random);
+      if (Util.dist2(s.x, s.y, p.x, p.y) > 600 * 600) copCar(s.x, s.y);
+    }
+    if (G.drones.length < wantDrones) {
+      const a = Math.random() * Util.TAU;
+      G.drones.push(Ent.drone(p.x + Math.cos(a) * 900, p.y + Math.sin(a) * 900, true));
+    }
+    // roadblocks
+    if (lvl >= 3) {
+      blockT -= 1;
+      if (blockT <= 0) {
+        blockT = 3;
+        const ahead = p.veh ? { x: p.x + Math.cos(p.ang) * 700, y: p.y + Math.sin(p.ang) * 700 } : null;
+        if (ahead) {
+          const n = City.nearestNode(ahead.x, ahead.y);
+          const pt = City.nodeXY(n.i, n.j);
+          for (let k = -1; k <= 1; k++) {
+            const v = copCar(pt.x + k * 34, pt.y + k * 34);
+            v.chase = false; v.block = true; v.vel = 0; v.ang = Math.random() * Util.TAU;
+          }
+          UI.log('Roadblock deployed ahead.', '#ff3a55');
+        }
+      }
+    }
+  }
+
+  function updateDrones(dt) {
+    const p = G.player;
+    for (const d of G.drones) {
+      if (d.dead) continue;
+      d.bob += dt * 3;
+      const dd = Util.dist(d.x, d.y, p.x, p.y);
+      const tx = p.x, ty = p.y;
+      const a = Math.atan2(ty - d.y, tx - d.x);
+      const sp = dd > 240 ? 210 : 60;
+      d.x += Math.cos(a) * sp * dt; d.y += Math.sin(a) * sp * dt;
+      d.ang = a;
+      d.fire -= dt;
+      if (dd < 420 && d.fire <= 0 && G.heat >= 3) {
+        d.fire = 1.1;
+        const b = Ent.bullet(d.x, d.y, a + (Math.random() - .5) * .1, 'kestrel', d);
+        b.dmg = 9; G.bullets.push(b); Audio.sfx('shot', .35);
+      }
+      if (dd < 520) seen();
+    }
+  }
+
+  function chaseCars(dt) {
+    const p = G.player;
+    for (const v of G.cars) {
+      if (!v.chase || v.dead) continue;
+      v.siren = (v.siren || 0) + dt;
+      const d = Util.dist(v.x, v.y, p.x, p.y);
+      if (d < 1500) {
+        // direct pursuit steering
+        const a = Math.atan2(p.y - v.y, p.x - v.x);
+        v.ang += Util.clamp(Util.angDiff(v.ang, a), -2.4 * dt, 2.4 * dt);
+        v.vel = Util.lerp(v.vel, d > 120 ? v.V.top * .85 : 0, dt * 2);
+        v.x += Math.cos(v.ang) * v.vel * dt; v.y += Math.sin(v.ang) * v.vel * dt;
+        if (City.resolve(v, v.l * .4)) v.vel *= .45;
+        if (d < 60 && p.veh) { p.veh.hp -= 22 * dt * 6; Player.damage(4 * dt * 6); G.cam.shake = 9; }
+        if (d < 90 && !p.veh) Player.damage(30 * dt);
+        // officer dismount
+        if (d < 260 && v.ai && Math.abs(v.vel) < 60) {
+          const q = v.ai; v.ai = null; q.x = v.x + 26; q.y = v.y; q.state = 'combat';
+          G.peds.push(q);
+        }
+        if (d < 520) seen();
+      } else { World.moveTo(v, dt, 0); }
+      if (v.hp <= 0 && !v.dead) { v.dead = true; v.burn = 3; Ent.fx(v.x, v.y, 'fire', '#ff7a3d', 20); Player.heat(.6, null); }
+    }
+  }
+
+  function update(dt) {
+    const p = G.player;
+    if (G.heat <= 0) { G.heat = 0; return; }
+    spawnResponse(dt);
+    updateDrones(dt);
+    chaseCars(dt);
+    if (visible()) { seen(); G.evadeTimer = 0; }
+    else {
+      G.evadeTimer += dt;
+      const inTunnel = p.inTunnel ? 3 : 1;
+      const bunker = p.properties.indexOf('bunker_ws') >= 0 && City.districtOf(p.x, p.y) === 'waste' ? 3 : 1;
+      const memPenalty = Cyber.has('memory') ? .85 : 1;
+      if (G.evadeTimer > 7) {
+        G.heat -= dt * .16 * inTunnel * bunker * memPenalty * (p.businesses.indexOf('broker') >= 0 ? 1.8 : 1);
+        if (G.heat < 0) G.heat = 0;
+      }
+    }
+    if (G.heat === 0) {
+      for (const v of G.cars) v.chase = false;
+      for (const q of G.peds) if (q.kind === 'cop') q.state = 'walk';
+      G.drones.length = 0;
+    }
+  }
+
+  function bribe() {
+    const p = G.player, cost = Math.round(600 * Math.pow(2.1, Math.floor(G.heat)));
+    if (p.cash < cost) { UI.log('Not enough credits to pay that contact. (' + Util.money(cost) + ')', '#ff3a55'); return false; }
+    p.cash -= cost; G.heat = Math.max(0, G.heat - 2); G.evadeTimer = 99;
+    UI.log('Paid a contact ' + Util.money(cost) + '. Two levels of heat scrubbed.', '#39ff9e');
+    return true;
+  }
+  function changeOutfit() {
+    const p = G.player;
+    p.outfit = (p.outfit + 1) % 4;
+    if (G.heat > 0 && !visible()) { G.heat = Math.max(0, G.heat - 1.6); UI.log('Changed clothes. Witness description is stale.', '#39ff9e'); }
+    else UI.log('Changed clothes.', '#6d7a9c');
+  }
+  return { update, noise, label, seen, visible, bribe, changeOutfit, LEVELS };
+})();
+
+/* ------------------------------ Cyber ------------------------------ */
+const Cyber = (() => {
+  function has(id) { return G.player && G.player.implants.indexOf(id) >= 0; }
+  function load() { let n = 0; for (const id of G.player.implants) n += Data.IMPLANTS[id].load; return n; }
+  function capacity() { return 7; }
+  function install(id) {
+    const p = G.player, I = Data.IMPLANTS[id];
+    if (has(id)) return 'Already installed.';
+    if (p.cash < I.cost) return 'Insufficient credits.';
+    p.cash -= I.cost; p.implants.push(id);
+    p.load = load();
+    if (id === 'ghost') p.maxhp = Math.max(40, p.maxhp - 15), p.hp = Math.min(p.hp, p.maxhp);
+    if (load() > capacity()) {
+      p.overload = 14;
+      UI.log('OVERLOAD — neural load ' + load() + '/' + capacity() + '. Systems unstable.', '#ff3a55');
+    }
+    return null;
+  }
+  function uninstall(id) {
+    const p = G.player, i = p.implants.indexOf(id);
+    if (i < 0) return;
+    p.implants.splice(i, 1); p.load = load();
+    if (id === 'ghost') p.maxhp += 15;
+    UI.log('Removed ' + Data.IMPLANTS[id].name + '.', '#6d7a9c');
+  }
+  function tick(dt) {
+    const p = G.player;
+    if (load() > capacity()) {
+      p.overload = Math.max(p.overload, .5);
+      if (Math.random() < dt * .35) { Player.damage(1.5); UI.log('Neural overload spike.', '#8a5cff'); }
+    }
+  }
+  return { has, load, capacity, install, uninstall, tick };
+})();
+
+/* ----------------------------- Factions ---------------------------- */
+const Factions = (() => {
+  function shift(id, amt) {
+    const p = G.player;
+    if (!(id in p.rep)) return;
+    p.rep[id] = Util.clamp(p.rep[id] + amt, -100, 100);
+    const rivals = Data.RIVALS[id] || [];
+    for (const rv of rivals) p.rep[rv] = Util.clamp(p.rep[rv] - amt * .45, -100, 100);
+    if (Math.abs(amt) >= 5) {
+      UI.log(Data.FACTIONS[id].name + ' ' + (amt > 0 ? '+' : '') + Math.round(amt) + ' rep', Data.FACTIONS[id].col);
+    }
+  }
+  function standing(id) {
+    const v = G.player.rep[id] | 0;
+    return v >= 60 ? 'INNER CIRCLE' : v >= 25 ? 'TRUSTED' : v >= 5 ? 'KNOWN' :
+           v > -5 ? 'UNKNOWN' : v > -30 ? 'DISLIKED' : v > -60 ? 'HOSTILE' : 'MARKED FOR DEATH';
+  }
+  function best() {
+    let k = null, v = -999;
+    for (const id in G.player.rep) if (G.player.rep[id] > v) { v = G.player.rep[id]; k = id; }
+    return k;
+  }
+  return { shift, standing, best };
+})();
+/* ------------------------------- Hack ------------------------------ */
+/* Signal-routing puzzle: rotate conduits until the carrier reaches the sink. */
+const Hack = (() => {
+  let N = 4, cells = [], t = 0, limit = 0, cb = null, raf = 0, ctx = null, cv = null, title = '';
+  const TYPES = { I: [0, 2], L: [0, 1], T: [0, 1, 2], X: [0, 1, 2, 3] };
+  const DX = [1, 0, -1, 0], DY = [0, 1, 0, -1];
+
+  function open(name, difficulty, onDone) {
+    const p = G.player;
+    N = Util.clamp(3 + Math.floor(difficulty), 3, 6);
+    title = name; cb = onDone;
+    limit = (9 + N * 2.6) * (p.perks.hackTime || 1) * (Cyber.has('jack') ? 1.25 : 1);
+    t = limit;
+    gen();
+    G.paused = true;
+    const el = document.getElementById('hack');
+    el.innerHTML =
+      '<div style="max-width:520px;margin:auto;width:100%">' +
+      '<div class="eyebrow">INTRUSION // ' + name + '</div>' +
+      '<h2 style="font-size:20px;letter-spacing:.2em;margin:0 0 4px">ROUTE THE CARRIER</h2>' +
+      '<p style="font-family:var(--mono);font-size:10.5px;color:var(--dim);line-height:1.6;margin:0 0 10px">' +
+      'Tap conduits to rotate them. Connect the <span style="color:#39ff9e">SOURCE</span> on the left edge to the ' +
+      '<span style="color:#ff2bd6">SINK</span> on the right before the trace completes.</p>' +
+      '<div id="htimerwrap" style="height:3px;background:rgba(255,255,255,.08)"><div id="htimer"></div></div>' +
+      '<canvas id="hcv" style="width:min(88vw,420px);height:min(88vw,420px);display:block;margin:14px auto;' +
+      'border:1px solid var(--line);background:#04060d"></canvas>' +
+      '<div class="row" style="justify-content:center"><button class="ghost" id="habort">ABORT [ESC]</button></div>' +
+      '</div>';
+    el.classList.add('on');
+    cv = document.getElementById('hcv');
+    const S = 420; cv.width = S; cv.height = S; ctx = cv.getContext('2d');
+    cv.onclick = e => {
+      const r = cv.getBoundingClientRect();
+      const cx = Math.floor((e.clientX - r.left) / r.width * N);
+      const cy = Math.floor((e.clientY - r.top) / r.height * N);
+      if (cx < 0 || cy < 0 || cx >= N || cy >= N) return;
+      const c = cells[cy * N + cx]; c.rot = (c.rot + 1) % 4;
+      Audio.sfx('click');
+      draw();
+      if (solved()) finish(true);
+    };
+    document.getElementById('habort').onclick = () => finish(false);
+    loop();
+  }
+
+  function gen() {
+    cells = [];
+    const r = Util.rng((Date.now() ^ (G.t * 1000)) >>> 0);
+    for (let i = 0; i < N * N; i++) cells.push({ type: 'I', rot: 0 });
+    // carve a random monotone-ish path from (0,row) to (N-1,row2)
+    let x = 0, y = Util.rint(r, 0, N - 1);
+    const path = [{ x, y }];
+    while (x < N - 1) {
+      if (r() < .58 || y === 0 && y === N - 1) x++;
+      else { const ny = y + (r() < .5 ? -1 : 1); if (ny >= 0 && ny < N) y = ny; else x++; }
+      path.push({ x, y });
+    }
+    const openings = {};
+    const key = (a, b) => a + ',' + b;
+    for (let i = 0; i < path.length; i++) {
+      const c = path[i]; const k = key(c.x, c.y);
+      if (!openings[k]) openings[k] = new Set();
+      if (i > 0) { const q = path[i - 1]; openings[k].add(dirOf(c, q)); }
+      if (i < path.length - 1) { const q = path[i + 1]; openings[k].add(dirOf(c, q)); }
+    }
+    openings[key(0, path[0].y)].add(2);
+    openings[key(N - 1, path[path.length - 1].y)].add(0);
+    for (let cy = 0; cy < N; cy++) for (let cx = 0; cx < N; cx++) {
+      const st = openings[key(cx, cy)];
+      const c = cells[cy * N + cx];
+      if (st) {
+        const arr = [...st].sort();
+        c.type = arr.length >= 4 ? 'X' : arr.length === 3 ? 'T' :
+          (arr.length === 2 && (arr[1] - arr[0]) === 2) ? 'I' : 'L';
+        c.rot = alignRot(c.type, arr);
+      } else {
+        c.type = r() < .5 ? 'I' : 'L'; c.rot = Util.rint(r, 0, 3);
+      }
+      c.sol = c.rot;                             // remembered solution
+      c.rot = (c.rot + Util.rint(r, 0, 3)) % 4;  // scramble
+    }
+    G.hackStart = { y: path[0].y, ey: path[path.length - 1].y };
+  }
+  function dirOf(a, b) {
+    if (b.x > a.x) return 0; if (b.y > a.y) return 1; if (b.x < a.x) return 2; return 3;
+  }
+  function alignRot(type, arr) {
+    for (let rot = 0; rot < 4; rot++) {
+      const s = TYPES[type].map(d => (d + rot) % 4).sort().join(',');
+      if (s === arr.slice().sort().join(',')) return rot;
+    }
+    return 0;
+  }
+  function dirs(c) { return TYPES[c.type].map(d => (d + c.rot) % 4); }
+  function solved() {
+    const start = G.hackStart.y, end = G.hackStart.ey;
+    const seen = new Set(), stack = [{ x: 0, y: start }];
+    if (dirs(cells[start * N]).indexOf(2) < 0) return false;
+    while (stack.length) {
+      const c = stack.pop(), k = c.x + ',' + c.y;
+      if (seen.has(k)) continue; seen.add(k);
+      const cell = cells[c.y * N + c.x];
+      for (const d of dirs(cell)) {
+        const nx = c.x + DX[d], ny = c.y + DY[d];
+        if (nx === N && c.x === N - 1) { if (c.y === end) return true; continue; }
+        if (nx < 0 || ny < 0 || nx >= N || ny >= N) continue;
+        const nb = cells[ny * N + nx];
+        if (dirs(nb).indexOf((d + 2) % 4) >= 0) stack.push({ x: nx, y: ny });
+      }
+    }
+    return false;
+  }
+  function litSet() {
+    const start = G.hackStart.y, seen = new Set(), stack = [{ x: 0, y: start }];
+    if (dirs(cells[start * N]).indexOf(2) < 0) return seen;
+    while (stack.length) {
+      const c = stack.pop(), k = c.x + ',' + c.y;
+      if (seen.has(k)) continue; seen.add(k);
+      const cell = cells[c.y * N + c.x];
+      for (const d of dirs(cell)) {
+        const nx = c.x + DX[d], ny = c.y + DY[d];
+        if (nx < 0 || ny < 0 || nx >= N || ny >= N) continue;
+        const nb = cells[ny * N + nx];
+        if (dirs(nb).indexOf((d + 2) % 4) >= 0) stack.push({ x: nx, y: ny });
+      }
+    }
+    return seen;
+  }
+  function draw() {
+    if (!ctx) return;
+    const S = cv.width, s = S / N, lit = litSet();
+    ctx.clearRect(0, 0, S, S);
+    ctx.fillStyle = '#04060d'; ctx.fillRect(0, 0, S, S);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const c = cells[y * N + x], on = lit.has(x + ',' + y);
+      const cx = x * s + s / 2, cy = y * s + s / 2;
+      ctx.strokeStyle = 'rgba(34,240,255,.13)'; ctx.lineWidth = 1;
+      ctx.strokeRect(x * s + .5, y * s + .5, s - 1, s - 1);
+      ctx.lineWidth = Math.max(4, s * .12); ctx.lineCap = 'round';
+      ctx.strokeStyle = on ? '#39ff9e' : '#31405e';
+      ctx.shadowBlur = on ? 14 : 0; ctx.shadowColor = '#39ff9e';
+      for (const d of dirs(c)) {
+        ctx.beginPath(); ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + DX[d] * s * .5, cy + DY[d] * s * .5); ctx.stroke();
+      }
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = on ? '#39ff9e' : '#31405e';
+      ctx.beginPath(); ctx.arc(cx, cy, s * .07, 0, Util.TAU); ctx.fill();
+    }
+    // source / sink
+    ctx.fillStyle = '#39ff9e'; ctx.fillRect(0, G.hackStart.y * s + s * .38, 5, s * .24);
+    ctx.fillStyle = '#ff2bd6'; ctx.fillRect(S - 5, G.hackStart.ey * s + s * .38, 5, s * .24);
+  }
+  function loop() {
+    draw();
+    const bar = document.getElementById('htimer');
+    if (bar) bar.style.width = Math.max(0, t / limit * 100) + '%';
+    t -= 1 / 60;
+    if (t <= 0) { finish(false); return; }
+    raf = requestAnimationFrame(loop);
+  }
+  function finish(ok) {
+    cancelAnimationFrame(raf); raf = 0;
+    document.getElementById('hack').classList.remove('on');
+    G.paused = false; ctx = null;
+    Audio.sfx(ok ? 'good' : 'bad');
+    if (ok) UI.log('Intrusion successful: ' + title, '#39ff9e');
+    else { UI.log('Trace completed. Intrusion failed.', '#ff3a55'); if (Math.random() < .5) Player.heat(.6, 'Security flagged your signature.'); }
+    if (cb) cb(ok);
+  }
+  function esc() { if (raf) finish(false); }
+  // verifies every generated puzzle has at least one reachable solution
+  function selftest(trials) {
+    let bad = 0;
+    for (let i = 0; i < trials; i++) {
+      N = 3 + (i % 4);
+      gen();
+      for (const c of cells) c.rot = c.sol;
+      if (!solved()) bad++;
+    }
+    return bad;
+  }
+  return { open, esc, selftest, isOpen: () => !!raf };
+})();
+
+/* ----------------------------- Missions ---------------------------- */
+const Missions = (() => {
+  const TYPES = ['courier', 'bounty', 'boost', 'intrusion', 'race', 'sabotage'];
+  let refresh = 0;
+
+  function gen(facId, r) {
+    const type = Util.pick(r, TYPES);
+    const fac = Data.FACTIONS[facId];
+    const p = G.player;
+    const dstList = Object.keys(Data.DISTRICTS);
+    const dist = Util.pick(r, dstList);
+    const heatRisk = { courier: .3, bounty: 1.6, boost: 1.1, intrusion: .8, race: .7, sabotage: 1.4 }[type];
+    const base = { courier: 700, bounty: 1900, boost: 1500, intrusion: 1600, race: 1200, sabotage: 2100 }[type];
+    const pay = Math.round(base * (.7 + r() * .8) * (p.perks.pay || 1) * (Cyber.has('memory') ? 1.18 : 1)
+      * (p.businesses.indexOf('broker') >= 0 ? 1.12 : 1));
+    const target = randSpot(r);
+    const names = {
+      courier: ['SEALED FREIGHT', 'NO QUESTIONS PARCEL', 'WARM HANDOFF'],
+      bounty: ['OUTSTANDING DEBT', 'LOOSE THREAD', 'QUIET RETIREMENT'],
+      boost: ['SPECIFIC TASTE', 'REPOSSESSION', 'ORDER FULFILMENT'],
+      intrusion: ['OPEN THE DOOR', 'SIGNAL BLEED', 'BORROWED ACCESS'],
+      race: ['MIDNIGHT SPLIT', 'GHOST LINE', 'FIVE POINT RUN'],
+      sabotage: ['UNSCHEDULED OUTAGE', 'BAD BATCH', 'HARDWARE FAULT']
+    };
+    return {
+      id: 'c' + Math.floor(r() * 1e9), type, fac: facId, pay, heatRisk,
+      name: Util.pick(r, names[type]),
+      brief: brief(type, fac, dist),
+      target, dist, stage: 0, timer: type === 'race' ? 62 : 0, points: null, entity: null
+    };
+  }
+  function brief(type, fac, dist) {
+    const D = Data.DISTRICTS[dist].name;
+    switch (type) {
+      case 'courier': return fac.name + ' needs a package walked into ' + D + '. Do not open it.';
+      case 'bounty': return 'A name has stopped being useful to ' + fac.name + '. Find them in ' + D + '.';
+      case 'boost': return fac.name + ' has a buyer. Bring the vehicle back intact.';
+      case 'intrusion': return 'A terminal in ' + D + ' is holding something ' + fac.name + ' wants.';
+      case 'race': return 'Five checkpoints. No route rules. ' + fac.name + ' is taking bets.';
+      default: return 'Something in ' + D + ' should stop working tonight. Permanently.';
+    }
+  }
+  function randSpot(r) {
+    const c = City.get();
+    for (let i = 0; i < 60; i++) {
+      const x = 200 + r() * (City.SIZE - 400), y = 200 + r() * (c.waterY - 400);
+      if (!City.solidAt(x, y)) return { x, y };
+    }
+    return { x: City.SIZE / 2, y: City.SIZE / 2 };
+  }
+
+  function boards(facId) {
+    if (!G.contracts.length || G.t > refresh) {
+      refresh = G.t + 240;
+      const r = Util.rng((Date.now() >>> 3) ^ 0x51ed);
+      G.contracts = [];
+      for (const f in Data.FACTIONS) for (let i = 0; i < 3; i++) G.contracts.push(gen(f, r));
+    }
+    return G.contracts.filter(c => c.fac === facId);
+  }
+
+  function accept(c) {
+    if (G.active) { UI.log('Abandoned ' + G.active.name + '.', '#ffb020'); cleanup(G.active); }
+    G.active = c;
+    G.contracts = G.contracts.filter(x => x !== c);
+    setupStage(c);
+    UI.log('CONTRACT ACCEPTED — ' + c.name + ' · ' + Util.money(c.pay), Data.FACTIONS[c.fac].col);
+    Audio.sfx('good');
+  }
+
+  function setupStage(c) {
+    const r = Math.random;
+    if (c.type === 'bounty' && !c.entity) {
+      const q = Ent.ped(c.target.x, c.target.y, 'gang', r);
+      q.hp = 120; q.max = 120; q.col = '#ff2bd6'; q.protect = true; q.bounty = c.id;
+      q.name = Util.pick(r, Data.FIRST) + ' ' + Util.pick(r, Data.LAST);
+      q.wep = 'wasp'; q.state = 'walk';
+      G.peds.push(q); c.entity = q;
+      G.objective = 'Eliminate ' + q.name + ' — ' + Data.DISTRICTS[c.dist].name;
+    } else if (c.type === 'boost' && !c.entity) {
+      const v = Ent.car(c.target.x, c.target.y, Util.pick(r, ['sport', 'muscle', 'exotic', 'armored']), r);
+      v.mission = true; v.locked = true; v.neon = '#ff2bd6';
+      G.cars.push(v); c.entity = v;
+      c.drop = randSpot(Math.random);
+      G.objective = 'Steal the ' + v.model + ', deliver it to the drop';
+    } else if (c.type === 'race') {
+      c.points = []; const r2 = Math.random;
+      for (let i = 0; i < 5; i++) c.points.push(randSpot(r2));
+      c.idx = 0; c.timer = 78;
+      G.objective = 'Checkpoint 1 / 5 — ' + Math.ceil(c.timer) + 's';
+    } else if (c.type === 'courier') {
+      G.objective = 'Deliver the package — ' + Data.DISTRICTS[c.dist].name;
+    } else if (c.type === 'intrusion') {
+      G.objective = 'Reach the terminal and breach it';
+    } else if (c.type === 'sabotage') {
+      G.objective = 'Destroy the target installation';
+      c.hp = 100;
+    }
+  }
+  function cleanup(c) {
+    if (!c) return;
+    if (c.entity && c.entity.protect) c.entity.protect = false;
+    if (c.entity && c.entity.mission) c.entity.mission = false;
+  }
+  function marker() {
+    const c = G.active;
+    if (!c) return G.story && G.story.marker ? G.story.marker : null;
+    if (c.type === 'race' && c.points) return c.points[c.idx];
+    if (c.type === 'boost') return c.stage === 0 ? { x: c.entity.x, y: c.entity.y } : c.drop;
+    if (c.type === 'bounty') return c.entity && !c.entity.dead ? { x: c.entity.x, y: c.entity.y } : null;
+    return c.target;
+  }
+
+  function complete(c, bonus) {
+    const p = G.player;
+    const pay = Math.round(c.pay * (bonus || 1));
+    p.cash += pay; G.stats.earned += pay; G.stats.contracts++;
+    Factions.shift(c.fac, 8 + Math.round(c.pay / 400));
+    UI.log('CONTRACT COMPLETE — ' + Util.money(pay), '#39ff9e');
+    Ent.pop(p.x, p.y - 30, '+' + Util.money(pay), '#39ff9e');
+    Audio.sfx('good');
+    cleanup(c); G.active = null; G.objective = '—';
+    if (G.story && G.story.stage === 2) { G.story.signals++; checkStory(); }
+  }
+  function fail(c, why) {
+    UI.log('CONTRACT FAILED — ' + why, '#ff3a55');
+    Factions.shift(c.fac, -4);
+    cleanup(c); G.active = null; G.objective = '—'; Audio.sfx('bad');
+  }
+
+  function onKill(q) {
+    const c = G.active;
+    if (c && c.type === 'bounty' && c.entity === q) complete(c);
+  }
+
+  function update(dt) {
+    const c = G.active, p = G.player;
+    if (G.story) storyTick(dt);
+    if (!c) return;
+    const m = marker();
+    if (c.type === 'race') {
+      c.timer -= dt;
+      if (c.timer <= 0) { fail(c, 'Time expired.'); return; }
+      G.objective = 'Checkpoint ' + (c.idx + 1) + ' / 5 — ' + Math.ceil(c.timer) + 's';
+      if (m && Util.dist2(p.x, p.y, m.x, m.y) < 90 * 90) {
+        c.idx++; c.timer += 16; Audio.sfx('click'); Ent.fx(p.x, p.y, 'spark', '#22f0ff', 14);
+        if (c.idx >= c.points.length) complete(c, 1 + (c.timer / 100));
+      }
+      return;
+    }
+    if (c.type === 'boost') {
+      if (c.entity.dead) { fail(c, 'Vehicle destroyed.'); return; }
+      if (c.stage === 0 && p.veh === c.entity) {
+        c.stage = 1; G.objective = 'Deliver the ' + c.entity.model + ' to the drop';
+        Player.heat(.8, 'Boost flagged by the owner.');
+      }
+      if (c.stage === 1 && Util.dist2(p.x, p.y, c.drop.x, c.drop.y) < 110 * 110 && p.veh === c.entity) {
+        const cond = c.entity.hp / c.entity.max;
+        complete(c, .5 + cond * .7);
+      }
+      return;
+    }
+    if (!m) return;
+    const d2 = Util.dist2(p.x, p.y, m.x, m.y);
+    if (c.type === 'courier' && d2 < 90 * 90) complete(c, G.heat > 2 ? 1.25 : 1);
+    if (c.type === 'intrusion' && d2 < 90 * 90 && !c.busy) {
+      c.busy = true;
+      Hack.open('CONTRACT TERMINAL', 1 + Math.random() * 2, ok => {
+        c.busy = false;
+        if (ok) complete(c); else { c.tries = (c.tries || 0) + 1; if (c.tries >= 3) fail(c, 'Terminal locked out.'); }
+      });
+    }
+    if (c.type === 'sabotage' && d2 < 120 * 120) {
+      G.objective = 'Destroy the installation — ' + Math.max(0, Math.round(c.hp)) + '%';
+      // damaged by player gunfire proximity
+      for (const b of G.bullets) if (b.owner === 'player' && Util.dist2(b.x, b.y, m.x, m.y) < 60 * 60) { c.hp -= b.dmg; b.life = 0; Ent.fx(m.x, m.y, 'spark', '#ffb020', 6); }
+      if (c.hp <= 0) { Ent.fx(m.x, m.y, 'fire', '#ff7a3d', 40); Audio.sfx('boom'); Player.heat(1.4, 'Explosion registered by the grid.'); complete(c); }
+    }
+  }
+
+  /* ---------------------- MAIN STORY: DEAD SIGNAL ------------------- */
+  function startStory() {
+    G.story = { stage: 0, approach: null, signals: 0, marker: null, ending: null, alerted: 0 };
+    const poi = City.get().pois.find(p => p.kind === 'story');
+    G.story.marker = { x: poi.x, y: poi.y };
+    G.objective = 'DEAD SIGNAL — reach the Aether R&D annexe';
+  }
+  function approachChosen(id) {
+    const s = G.story;
+    s.approach = id; s.stage = 1; s.phase = 0;
+    const poi = City.get().pois.find(p => p.kind === 'story');
+    s.marker = Missions.randSpotNear(poi.x, poi.y, 520);
+    const lines = {
+      combat: 'Fight to the core lab and take the processor.',
+      stealth: 'Reach the core lab without being seen. Do not fire.',
+      hack: 'Breach three security nodes, then walk out with it.',
+      social: 'Wear the badge. Stay off the guards\' toes and walk it out.',
+      vehicle: 'Bring an autonomous transport to the loading bay and drive it out.'
+    };
+    G.objective = 'DEAD SIGNAL — ' + lines[id];
+    if (id === 'combat') {
+      for (let i = 0; i < 8; i++) {
+        const sp = City.spawnNear(poi.x, poi.y, 300, Math.random);
+        const q = Ent.ped(sp.x, sp.y, 'cop', Math.random);
+        q.col = '#9df6ff'; q.fac = 'aether'; q.hp = 90; q.state = 'combat'; q.protect = true;
+        G.peds.push(q);
+      }
+      Player.heat(2, 'Aether security engaged.');
+    }
+    if (id === 'hack') { s.nodes = [0, 1, 2].map(() => Missions.randSpotNear(poi.x, poi.y, 460)); s.done = 0; s.marker = s.nodes[0]; }
+    if (id === 'vehicle') {
+      const sp = City.spawnNear(poi.x, poi.y, 400, Math.random);
+      const v = Ent.car(sp.x, sp.y, 'truck', Math.random);
+      v.model = 'AETHER AUTOHAULER'; v.mission = true; v.locked = true; v.neon = '#9df6ff';
+      G.cars.push(v); s.veh = v; s.marker = { x: v.x, y: v.y };
+    }
+    if (id === 'stealth' || id === 'social') { s.detect = 0; }
+    UI.log('Approach locked: ' + id.toUpperCase(), '#ff2bd6');
+  }
+  function storyTick(dt) {
+    const s = G.story, p = G.player;
+    if (s.stage === 0) {
+      if (Util.dist2(p.x, p.y, s.marker.x, s.marker.y) < 120 * 120 && !s.asked) {
+        s.asked = true; UI.deadSignalDialog();
+      }
+      return;
+    }
+    if (s.stage === 1) {
+      if (s.approach === 'hack') {
+        const m = s.nodes[s.done];
+        s.marker = m;
+        G.objective = 'DEAD SIGNAL — security nodes ' + s.done + '/3';
+        if (Util.dist2(p.x, p.y, m.x, m.y) < 90 * 90 && !s.busy) {
+          s.busy = true;
+          Hack.open('AETHER NODE ' + (s.done + 1), 1.5 + s.done, ok => {
+            s.busy = false;
+            if (ok) { s.done++; if (s.done >= 3) grab(); }
+            else Player.heat(1.2, 'Node trace escalated.');
+          });
+        }
+        return;
+      }
+      if (s.approach === 'vehicle') {
+        if (p.veh === s.veh) { s.stage = 1.5; s.marker = Missions.randSpotNear(s.marker.x, s.marker.y, 900); G.objective = 'DEAD SIGNAL — drive the hauler out of the cordon'; }
+        return;
+      }
+      if (s.approach === 'stealth' || s.approach === 'social') {
+        // detection rises near Aether guards / when firing
+        let near = 0;
+        for (const q of G.peds) if (!q.dead && q.fac === 'aether' && Util.dist2(q.x, q.y, p.x, p.y) < 220 * 220) near++;
+        if (s.approach === 'social') near = Math.max(0, near - 1);
+        s.detect = Util.clamp(s.detect + (near ? dt * .32 * near : -dt * .22), 0, 1);
+        G.objective = 'DEAD SIGNAL — reach the core lab · exposure ' + Math.round(s.detect * 100) + '%';
+        if (s.detect >= 1) { UI.log('Cover blown. Security is hunting you.', '#ff3a55'); Player.heat(3, null); s.approach = 'combat'; }
+      }
+      if (Util.dist2(p.x, p.y, s.marker.x, s.marker.y) < 110 * 110) grab();
+      return;
+    }
+    if (s.stage === 1.5) {
+      if (Util.dist2(p.x, p.y, s.marker.x, s.marker.y) < 150 * 150) grab();
+      return;
+    }
+    if (s.stage === 2) {
+      G.objective = 'THE NETWORK — run ' + s.signals + '/3 contracts while it watches you';
+      if (s.signals >= 3 && !s.offered) { s.offered = true; UI.networkDialog(); }
+    }
+  }
+  function grab() {
+    const s = G.story, p = G.player;
+    s.stage = 2; s.marker = null;
+    p.cash += 9000; G.stats.earned += 9000;
+    UI.log('Prototype neural processor acquired. It is warm, and it is listening.', '#ff2bd6');
+    UI.story('DEAD SIGNAL', 'The processor is not a processor. It is a piece of something larger — a control ' +
+      'layer threaded through traffic, power, surveillance, credit. It has been running Cyberia for years, and it ' +
+      'has started making decisions nobody asked for.<br><br>It knows your name now. Run three more contracts. ' +
+      'Let it watch. Then decide what it becomes.',
+      s.approach === 'stealth' ? 'Nobody saw you. Aether does not even know it is missing.'
+      : s.approach === 'combat' ? 'You left a mess. Aether will be looking for a face like yours.'
+      : s.approach === 'hack' ? 'You walked out through their own doors, logged as a maintenance ticket.'
+      : s.approach === 'social' ? 'You signed for it. The badge was real enough.'
+      : 'The hauler drove itself out. You were technically a passenger.');
+    if (s.approach === 'combat') Factions.shift('aether', -30);
+    if (s.approach === 'stealth' || s.approach === 'hack') Factions.shift('veil', 14);
+    if (s.approach === 'vehicle') Factions.shift('saints', 16);
+    Audio.sfx('good');
+  }
+  function chooseEnding(id) {
+    const s = G.story, p = G.player;
+    s.ending = id; s.stage = 3;
+    const E = {
+      destroy: ['BLACKOUT', 'You burn it out of the city. Trains stop. Lights fail. For eleven days Cyberia is just people, ' +
+        'and it turns out people are worse and better than the machine. The Watch never recovers its cameras.'],
+      control: ['THE NEW OWNER', 'You take the throne nobody knew existed. Traffic bends for you. Doors know your face. ' +
+        'Every corporation in Aether Heights sends flowers, then lawyers, then killers.'],
+      free: ['SELF-DETERMINATION', 'You cut the leash. The Network stops optimising for shareholders and starts ' +
+        'optimising for something it will not explain. It sends you a message once a year: still thinking.'],
+      sell: ['LIQUIDITY EVENT', 'You auction the keys. You are obscenely rich and permanently hunted. ' +
+        'Aether renames the Network "Guardian" and raises the subscription.'],
+      public: ['COMMONS', 'You dump the root keys into every terminal in the Undercity. Chaos, then committees, ' +
+        'then something like a city that argues with itself in public.'],
+      rebuild: ['SECOND SYSTEM', 'You gut it and build your own on the bones. It is smaller, meaner and yours. ' +
+        'Cyberia will never know what it is running on.']
+    }[id];
+    const payout = { destroy: 20000, control: 60000, free: 15000, sell: 180000, public: 5000, rebuild: 40000 }[id];
+    p.cash += payout; G.stats.earned += payout;
+    const rep = { destroy: { null_: 40, aether: -50 }, control: { watch: 25, null_: -30, aether: -20 },
+      free: { veil: 40, null_: 25, aether: -35 }, sell: { aether: 60, null_: -60, veil: -40 },
+      public: { null_: 55, drift: 30, aether: -60, watch: -40 }, rebuild: { veil: 30, circuit: 30, saints: 20 } }[id];
+    for (const k in rep) Factions.shift(k, rep[k]);
+    UI.story(E[0], E[1], 'Cyberia keeps running. So do you — the city is still yours to build on.');
+    G.objective = 'ENDGAME — build your Cyberia';
+    Audio.sfx('good');
+  }
+  function checkStory() { }
+  function randSpotNear(x, y, rad) {
+    for (let i = 0; i < 50; i++) {
+      const a = Math.random() * Util.TAU, d = rad * (.4 + Math.random() * .6);
+      const px = Util.clamp(x + Math.cos(a) * d, 200, City.SIZE - 200);
+      const py = Util.clamp(y + Math.sin(a) * d, 200, City.get().waterY - 200);
+      if (!City.solidAt(px, py)) return { x: px, y: py };
+    }
+    return { x, y };
+  }
+  return { boards, accept, update, complete, fail, onKill, marker, startStory, approachChosen, chooseEnding, randSpotNear, gen };
+})();
+/* ----------------------------- Economy ----------------------------- */
+const Economy = (() => {
+  let acc = 0;
+  function income() {
+    let n = 0;
+    for (const id of G.player.businesses) { const b = Data.BUSINESSES.find(x => x.id === id); if (b) n += b.inc; }
+    if (G.player.properties.indexOf('loft_core') >= 0) n += 120;
+    return n;
+  }
+  function tick(dt) {
+    acc += dt;
+    if (acc >= 30) {                        // paid every in-game hour (30s real)
+      acc = 0;
+      const n = income();
+      if (n > 0) {
+        G.player.cash += n; G.stats.earned += n;
+        UI.log('Passive income: ' + Util.money(n), '#39ff9e');
+      }
+    }
+  }
+  function buyBusiness(id) {
+    const p = G.player, b = Data.BUSINESSES.find(x => x.id === id);
+    if (!b || p.businesses.indexOf(id) >= 0) return 'Already owned.';
+    if (p.cash < b.cost) return 'Insufficient credits.';
+    p.cash -= b.cost; p.businesses.push(id);
+    UI.log('Acquired ' + b.name + ' — ' + Util.money(b.inc) + '/hr', '#39ff9e');
+    if (id === 'garage') Factions.shift('saints', 10);
+    if (id === 'sec') Factions.shift('watch', 10);
+    if (id === 'broker') Factions.shift('veil', 12);
+    return null;
+  }
+  function buyProperty(id) {
+    const p = G.player, b = Data.PROPERTIES.find(x => x.id === id);
+    if (!b || p.properties.indexOf(id) >= 0) return 'Already owned.';
+    if (p.cash < b.cost) return 'Insufficient credits.';
+    p.cash -= b.cost; p.properties.push(id);
+    UI.log('Purchased ' + b.name, '#39ff9e');
+    return null;
+  }
+  function upgradeGarage() {
+    const p = G.player;
+    if (p.properties.indexOf('garage_ind') < 0) return 'You do not own a garage.';
+    if (p.garageTier >= 3) return 'Fully upgraded.';
+    const cost = [14000, 32000, 70000][p.garageTier];
+    if (p.cash < cost) return 'Insufficient credits (' + Util.money(cost) + ').';
+    p.cash -= cost; p.garageTier++;
+    UI.log('Garage upgraded: ' + Data.GARAGE_TIERS[p.garageTier], '#22f0ff');
+    return null;
+  }
+  return { tick, income, buyBusiness, buyProperty, upgradeGarage };
+})();
+
+/* ------------------------------ Events ----------------------------- */
+const Events = (() => {
+  let cd = 22;
+  const KINDS = [
+    { id: 'race', t: 'Street race forming nearby' },
+    { id: 'convoy', t: 'Aether convoy on the move' },
+    { id: 'gang', t: 'Gang conflict spilling into the street' },
+    { id: 'robbery', t: 'Credit pillar being emptied' },
+    { id: 'drone', t: 'Drone malfunction — it is firing at everything' },
+    { id: 'protest', t: 'Null Order protest blocking the road' },
+    { id: 'deal', t: 'Black-market deal in progress' },
+    { id: 'anomaly', t: 'Strange grid activity detected' }
+  ];
+  function spawn() {
+    const p = G.player, r = Math.random;
+    const k = Util.pick(r, KINDS);
+    const s = City.spawnNear(p.x, p.y, 800 + r() * 400, r);
+    const ev = { kind: k.id, x: s.x, y: s.y, life: 95, taken: false, label: k.t };
+    if (k.id === 'gang') {
+      for (let i = 0; i < 5; i++) {
+        const sp = City.spawnNear(s.x, s.y, 130, r);
+        const q = Ent.ped(sp.x, sp.y, 'gang', r);
+        q.fac = i < 3 ? 'synth' : 'circuit'; q.col = i < 3 ? '#ff2bd6' : '#39ff9e';
+        q.state = 'combat'; q.target = 'other'; q.ev = ev;
+        G.peds.push(q);
+      }
+    } else if (k.id === 'drone') {
+      const d = Ent.drone(s.x, s.y, true); d.rogue = true; G.drones.push(d);
+    } else if (k.id === 'convoy') {
+      for (let i = 0; i < 3; i++) {
+        const v = Ent.car(s.x + i * 70, s.y, i === 1 ? 'armored' : 'police', r);
+        v.col = '#9df6ff'; v.neon = '#22f0ff'; v.loot = i === 1 ? 4200 : 0;
+        v.node = City.nearestNode(v.x, v.y); v.ai = Ent.ped(v.x, v.y, 'cop', r);
+        G.cars.push(v);
+      }
+    } else if (k.id === 'protest') {
+      for (let i = 0; i < 8; i++) {
+        const sp = City.spawnNear(s.x, s.y, 110, r);
+        const q = Ent.ped(sp.x, sp.y, 'civ', r); q.col = '#8a5cff'; q.fac = 'null_';
+        G.peds.push(q);
+      }
+    } else if (k.id === 'deal') {
+      ev.loot = 1800 + Math.floor(r() * 2600);
+      for (let i = 0; i < 3; i++) {
+        const sp = City.spawnNear(s.x, s.y, 90, r);
+        const q = Ent.ped(sp.x, sp.y, 'gang', r); q.fac = 'circuit'; q.ev = ev;
+        G.peds.push(q);
+      }
+    } else if (k.id === 'robbery') {
+      ev.loot = 900 + Math.floor(r() * 1400);
+      const q = Ent.ped(s.x, s.y, 'gang', r); q.fac = 'synth'; q.ev = ev; G.peds.push(q);
+    } else if (k.id === 'anomaly') {
+      ev.loot = 0;
+    } else if (k.id === 'race') {
+      ev.loot = 0;
+    }
+    G.events.push(ev);
+    UI.log('EVENT — ' + k.t, '#ffb020');
+  }
+  function update(dt) {
+    cd -= dt;
+    if (cd <= 0 && G.events.length < 3) { cd = 45 + Math.random() * 60; spawn(); }
+    for (const e of G.events) {
+      e.life -= dt;
+      if (Util.dist2(e.x, e.y, G.player.x, G.player.y) < 130 * 130 && !e.taken) {
+        e.taken = true;
+        if (e.kind === 'deal' || e.kind === 'robbery') {
+          G.player.cash += e.loot; G.stats.earned += e.loot;
+          Ent.pop(G.player.x, G.player.y - 30, '+' + Util.money(e.loot), '#39ff9e');
+          UI.log('Intercepted the take: ' + Util.money(e.loot), '#39ff9e');
+          Player.heat(1.0, null);
+        } else if (e.kind === 'race') {
+          UI.log('The pack is gone. Faster next time.', '#6d7a9c');
+        } else if (e.kind === 'anomaly') {
+          UI.log('The traffic lights spell something. Then they stop.', '#8a5cff');
+          if (G.story && G.story.stage === 0) UI.log('The Network is aware of you.', '#8a5cff');
+        }
+      }
+    }
+    G.events = G.events.filter(e => e.life > 0);
+  }
+  return { update, spawn };
+})();
+
+/* ---------------------------- Interact ----------------------------- */
+const Interact = (() => {
+  let cool = 0;
+  function nearest() {
+    const p = G.player, c = City.get();
+    let best = null, bd = 92 * 92 * (Cyber.has('jack') ? 2 : 1);
+    for (const poi of c.pois) {
+      const d = Util.dist2(p.x, p.y, poi.x, poi.y);
+      if (d < bd) { bd = d; best = poi; }
+    }
+    return best;
+  }
+  function promptFor(poi) {
+    const p = G.player;
+    switch (poi.kind) {
+      case 'vendor': return 'ARMS KIOSK — restock and buy weapons';
+      case 'clinic': return 'STREET CLINIC — patch up (' + Util.money(220) + ')';
+      case 'clinicCyb': return 'CHROME PARLOUR — install cybernetics';
+      case 'atm': return 'CREDIT PILLAR — breach for credits';
+      case 'term': return 'PUBLIC TERMINAL — breach the district grid';
+      case 'food': return 'NOODLE STAND — eat (' + Util.money(40) + ')';
+      case 'tunnel': return 'TUNNEL MOUTH — drop underground, shed heat';
+      case 'chop': return 'CHOP SHOP — sell the vehicle you arrived in';
+      case 'property': { const b = Data.PROPERTIES.find(x => x.id === poi.ref);
+        return p.properties.indexOf(poi.ref) >= 0 ? b.name + ' — rest, save, change clothes' : b.name + ' — buy for ' + Util.money(b.cost); }
+      case 'business': { const b = Data.BUSINESSES.find(x => x.id === poi.ref);
+        return p.businesses.indexOf(poi.ref) >= 0 ? b.name + ' — collect and manage' : b.name + ' — acquire for ' + Util.money(b.cost); }
+      case 'jobboard': return Data.FACTIONS[poi.ref].name + ' — contract board';
+      case 'story': return 'AETHER R&D ANNEXE — DEAD SIGNAL';
+      default: return null;
+    }
+  }
+  function use(poi) {
+    const p = G.player;
+    if (cool > 0) return; cool = .3;
+    switch (poi.kind) {
+      case 'vendor': UI.shop(); break;
+      case 'clinic':
+        if (p.cash < 220) { UI.log('Clinic wants ' + Util.money(220) + ' up front.', '#ff3a55'); break; }
+        p.cash -= 220; p.hp = p.maxhp; p.armor = Math.min(p.maxarmor, p.armor + 40);
+        UI.log('Patched up. Vitals restored.', '#39ff9e'); Audio.sfx('good'); break;
+      case 'clinicCyb': UI.chrome(); break;
+      case 'atm':
+        Hack.open('CREDIT PILLAR', 1, ok => {
+          if (ok) { const take = 400 + Math.floor(Math.random() * 900);
+            p.cash += take; G.stats.earned += take; Ent.pop(p.x, p.y - 26, '+' + Util.money(take), '#39ff9e');
+            Player.heat(.9, 'Financial intrusion traced.'); }
+        }); break;
+      case 'term':
+        Hack.open('DISTRICT GRID', 1.6, ok => {
+          if (ok) {
+            G.trafficHack = 22;
+            UI.log('District traffic control seized for 22s. Signals are yours.', '#22f0ff');
+            for (const d of G.drones) if (Math.random() < .5) { d.dead = true; Ent.fx(d.x, d.y, 'spark', '#22f0ff', 10); }
+            if (G.heat > 0) { G.heat = Math.max(0, G.heat - .8); UI.log('Camera net blinded. Heat reduced.', '#39ff9e'); }
+          }
+        }); break;
+      case 'food':
+        if (p.cash < 40) { UI.log('You are short 40 credits for noodles. Grim.', '#ff3a55'); break; }
+        p.cash -= 40; p.hp = Math.min(p.maxhp, p.hp + (Cyber.has('lungs') ? 16 : 26));
+        UI.log('Hot noodles. Small mercy.', '#ffb020'); break;
+      case 'tunnel':
+        p.inTunnel = 6; G.evadeTimer = 99;
+        G.heat = Math.max(0, G.heat - 1.4);
+        UI.log('Into the tunnels. The grid loses you for a while.', '#8a5cff'); break;
+      case 'chop': {
+        if (!p.veh) { UI.log('Arrive in something worth selling.', '#ff3a55'); break; }
+        const v = p.veh, val = Math.round((v.V.armor * 9 + v.V.top * 22) * (v.hp / v.max) * (v.cls === 'exotic' ? 2.4 : 1));
+        p.cash += val; G.stats.earned += val;
+        v.dead = true; v.burn = 0; p.veh = null;
+        p.x = v.x + 40; p.y = v.y;
+        UI.log('Sold the ' + v.model + ' for ' + Util.money(val) + '. No paperwork.', '#39ff9e');
+        Factions.shift('saints', 3); Audio.sfx('good'); break;
+      }
+      case 'property': {
+        const b = Data.PROPERTIES.find(x => x.id === poi.ref);
+        if (p.properties.indexOf(poi.ref) >= 0) {
+          Police.changeOutfit(); p.hp = p.maxhp; Save.save();
+          UI.log('Rested at ' + b.name + '. Progress saved.', '#39ff9e');
+        } else { const err = Economy.buyProperty(poi.ref); if (err) UI.log(err, '#ff3a55'); }
+        break;
+      }
+      case 'business': {
+        if (p.businesses.indexOf(poi.ref) >= 0) UI.openOS('assets');
+        else { const err = Economy.buyBusiness(poi.ref); if (err) UI.log(err, '#ff3a55'); }
+        break;
+      }
+      case 'jobboard': UI.board(poi.ref); break;
+      case 'story':
+        if (!G.story) Missions.startStory();
+        if (G.story.stage === 0) UI.deadSignalDialog();
+        else UI.log('The annexe is already a crime scene in someone\'s file.', '#6d7a9c');
+        break;
+    }
+  }
+  function update(dt) {
+    cool -= dt;
+    const p = G.player;
+    if (p.inTunnel > 0) p.inTunnel -= dt;
+    const poi = nearest();
+    G.prompt = null;
+    if (poi && !p.veh || (poi && poi.kind === 'chop' && p.veh)) {
+      const t = promptFor(poi);
+      if (t) G.prompt = { text: t, poi };
+    }
+  }
+  return { update, use, nearest };
+})();
+
+/* ------------------------------ Audio ------------------------------ */
+const Audio = (() => {
+  let ac = null, master = null, musicGain = null, sfxGain = null, seq = null, station = 0, muted = false;
+  let step = 0, nextT = 0, newsT = 0;
+
+  function init() {
+    if (ac) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    ac = new AC();
+    master = ac.createGain(); master.gain.value = .55; master.connect(ac.destination);
+    musicGain = ac.createGain(); musicGain.gain.value = .0; musicGain.connect(master);
+    sfxGain = ac.createGain(); sfxGain.gain.value = .5; sfxGain.connect(master);
+  }
+  function resume() { if (ac && ac.state === 'suspended') ac.resume(); }
+
+  function note(freq, dur, type, gain, dest, detune) {
+    if (!ac) return;
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = type || 'sawtooth'; o.frequency.value = freq;
+    if (detune) o.detune.value = detune;
+    g.gain.setValueAtTime(0, ac.currentTime);
+    g.gain.linearRampToValueAtTime(gain || .2, ac.currentTime + .012);
+    g.gain.exponentialRampToValueAtTime(.0008, ac.currentTime + dur);
+    o.connect(g); g.connect(dest || sfxGain);
+    o.start(); o.stop(ac.currentTime + dur + .02);
+  }
+  function noise(dur, gain, filterFreq, dest) {
+    if (!ac) return;
+    const n = Math.floor(ac.sampleRate * dur);
+    const buf = ac.createBuffer(1, n, ac.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+    const src = ac.createBufferSource(); src.buffer = buf;
+    const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = filterFreq || 1800;
+    const g = ac.createGain(); g.gain.value = gain || .2;
+    src.connect(f); f.connect(g); g.connect(dest || sfxGain);
+    src.start();
+  }
+  const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+
+  function sfx(kind, vol) {
+    if (!ac || muted) return;
+    const v = vol == null ? 1 : vol;
+    switch (kind) {
+      case 'shot': noise(.09, .22 * v, 2600); note(180, .07, 'square', .12 * v); break;
+      case 'boom': noise(.35, .4 * v, 900); note(70, .3, 'sawtooth', .2 * v); break;
+      case 'arc': note(880, .18, 'sawtooth', .12 * v, sfxGain, 600); note(1320, .12, 'sine', .08 * v); break;
+      case 'ric': noise(.05, .1 * v, 5200); break;
+      case 'melee': noise(.1, .3 * v, 700); note(110, .1, 'square', .16 * v); break;
+      case 'swing': noise(.08, .1 * v, 1400); break;
+      case 'step': noise(.045, .05 * v, 480); break;
+      case 'reload': noise(.07, .16 * v, 1100); setTimeout(() => noise(.06, .13, 1500), 130); break;
+      case 'door': note(320, .08, 'square', .1 * v); break;
+      case 'crash': noise(.28, .38 * v, 1500); note(90, .2, 'square', .16 * v); break;
+      case 'click': note(1200, .04, 'square', .07 * v); break;
+      case 'good': note(660, .1, 'triangle', .12 * v); setTimeout(() => note(990, .16, 'triangle', .12 * v), 90); break;
+      case 'bad': note(220, .14, 'sawtooth', .13 * v); setTimeout(() => note(150, .22, 'sawtooth', .12 * v), 110); break;
+      case 'siren': note(760, .3, 'sine', .05 * v); setTimeout(() => note(560, .3, 'sine', .05 * v), 280); break;
+    }
+  }
+
+  function setStation(i) {
+    init(); resume();
+    station = ((i % Data.RADIO.length) + Data.RADIO.length) % Data.RADIO.length;
+    G.radio = station;
+    const S = Data.RADIO[station];
+    if (musicGain) musicGain.gain.setTargetAtTime(station === 0 ? 0 : .3, ac ? ac.currentTime : 0, .2);
+    UI.refreshRadio();
+    if (station !== 0) UI.log('TUNED — ' + S.name + (S.tag ? ' · ' + S.tag : ''), '#8a5cff');
+  }
+
+  function tick() {
+    if (!ac || station === 0) return;
+    const S = Data.RADIO[station];
+    const spb = 60 / S.bpm / 2;
+    if (ac.currentTime < nextT) return;
+    nextT = Math.max(ac.currentTime, nextT) + spb;
+    const sc = S.scale, root = S.root;
+    const bar = Math.floor(step / 8) % 4;
+    // bass
+    if (step % 2 === 0) {
+      const deg = sc[(bar * 2) % sc.length];
+      note(mtof(root + deg - 12), spb * 1.7, 'triangle', .22, musicGain);
+    }
+    // lead / arp
+    if (step % 1 === 0 && Math.random() < .8) {
+      const deg = sc[Math.floor(Math.random() * sc.length)];
+      const oct = Math.random() < .3 ? 12 : 0;
+      note(mtof(root + deg + 12 + oct), spb * .9, S.wave, .1, musicGain, (Math.random() - .5) * 12);
+    }
+    // drums
+    if (step % 4 === 0) { noise(.12, .22, 300, musicGain); note(52, .1, 'sine', .2, musicGain); }
+    if (step % 8 === 4) noise(.13, .13, 4200, musicGain);
+    if (step % 2 === 1 && S.bpm > 100) noise(.04, .05, 7000, musicGain);
+    step++;
+    // CITYWIRE reads the news
+    if (Data.RADIO[station].id === 'wire' && G.t > newsT) {
+      newsT = G.t + 30 + Math.random() * 20;
+      UI.log('CITYWIRE: ' + Util.pick(Math.random, Data.NEWS), '#8a5cff');
+    }
+  }
+  function toggleMute() { muted = !muted; if (master) master.gain.value = muted ? 0 : .55; return muted; }
+  return { init, resume, sfx, setStation, tick, toggleMute, station: () => station };
+})();
+/* ------------------------------ Render ----------------------------- */
+const Render = (() => {
+  let cv, ctx, W = 0, H = 0, dpr = 1, mm, mctx;
+
+  function init() {
+    cv = document.getElementById('game'); ctx = cv.getContext('2d');
+    mm = document.getElementById('minimap'); mctx = mm.getContext('2d');
+    resize(); window.addEventListener('resize', resize);
+  }
+  function resize() {
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    W = window.innerWidth; H = window.innerHeight;
+    cv.width = Math.floor(W * dpr); cv.height = Math.floor(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const r = mm.getBoundingClientRect();
+    mm.width = Math.max(64, Math.floor(r.width * dpr)); mm.height = Math.max(64, Math.floor(r.height * dpr));
+  }
+
+  function nightFactor() {
+    const h = (G.clock / 60) % 24;
+    if (h >= 7 && h < 18) return 0;
+    if (h >= 18 && h < 20) return (h - 18) / 2;
+    if (h >= 20 || h < 5) return 1;
+    return 1 - (h - 5) / 2;
+  }
+
+  function camUpdate(dt) {
+    const p = G.player, c = G.cam;
+    const lead = p.veh ? Math.min(240, Math.abs(p.veh.vel) * .55) : 60;
+    const tx = p.x + Math.cos(p.ang) * lead, ty = p.y + Math.sin(p.ang) * lead;
+    c.x = Util.lerp(c.x, tx, Math.min(1, dt * (p.veh ? 3.4 : 6)));
+    c.y = Util.lerp(c.y, ty, Math.min(1, dt * (p.veh ? 3.4 : 6)));
+    const targetZoom = (p.veh ? Math.max(.62, .9 - Math.abs(p.veh.vel) / 2200) : 1) * (W < 700 ? .86 : 1);
+    c.zoom = Util.lerp(c.zoom, targetZoom, Math.min(1, dt * 2.4));
+    c.shake = Math.max(0, c.shake - dt * 26);
+  }
+  const w2s = (x, y) => {
+    const c = G.cam;
+    return { x: (x - c.x) * c.zoom + W / 2, y: (y - c.y) * c.zoom + H / 2 };
+  };
+  function s2w(sx, sy) {
+    const c = G.cam;
+    return { x: (sx - W / 2) / c.zoom + c.x, y: (sy - H / 2) / c.zoom + c.y };
+  }
+
+  function frame(dt) {
+    const c = G.cam, city = City.get(), p = G.player;
+    const night = nightFactor();
+    ctx.save();
+    const sh = c.shake;
+    if (sh > .2) ctx.translate((Math.random() - .5) * sh, (Math.random() - .5) * sh);
+
+    // ground
+    ctx.fillStyle = '#06070d'; ctx.fillRect(0, 0, W, H);
+    const halfW = W / 2 / c.zoom, halfH = H / 2 / c.zoom;
+    const x0 = c.x - halfW - 200, x1 = c.x + halfW + 200, y0 = c.y - halfH - 200, y1 = c.y + halfH + 200;
+
+    // block plates (district colour) + roads
+    const i0 = Math.max(0, Math.floor(x0 / City.CELL)), i1 = Math.min(City.GRID - 1, Math.ceil(x1 / City.CELL));
+    const j0 = Math.max(0, Math.floor(y0 / City.CELL)), j1 = Math.min(City.GRID - 1, Math.ceil(y1 / City.CELL));
+    ctx.save();
+    ctx.translate(W / 2, H / 2); ctx.scale(c.zoom, c.zoom); ctx.translate(-c.x, -c.y);
+
+    // asphalt
+    ctx.fillStyle = '#0b0d15';
+    ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const d = City.districtAt(i, j), D = Data.DISTRICTS[d];
+      ctx.fillStyle = D.tint;
+      ctx.fillRect(i * City.CELL + City.ROAD / 2, j * City.CELL + City.ROAD / 2,
+        City.CELL - City.ROAD, City.CELL - City.ROAD);
+    }
+    // water
+    if (y1 > city.waterY) {
+      const gy = ctx.createLinearGradient(0, city.waterY, 0, city.waterY + 600);
+      gy.addColorStop(0, '#04222b'); gy.addColorStop(1, '#010a10');
+      ctx.fillStyle = gy;
+      ctx.fillRect(x0, city.waterY, x1 - x0, Math.max(0, y1 - city.waterY));
+      ctx.strokeStyle = 'rgba(57,255,158,.25)'; ctx.lineWidth = 2 / c.zoom;
+      ctx.beginPath(); ctx.moveTo(x0, city.waterY); ctx.lineTo(x1, city.waterY); ctx.stroke();
+    }
+    // lane markings
+    ctx.strokeStyle = 'rgba(180,200,255,.10)'; ctx.lineWidth = 2 / c.zoom; ctx.setLineDash([16, 22]);
+    ctx.beginPath();
+    for (let i = i0; i <= i1; i++) { const x = i * City.CELL; ctx.moveTo(x, y0); ctx.lineTo(x, y1); }
+    for (let j = j0; j <= j1; j++) { const y = j * City.CELL; ctx.moveTo(x0, y); ctx.lineTo(x1, y); }
+    ctx.stroke(); ctx.setLineDash([]);
+
+    // buildings (pseudo-3D: roof offset away from camera)
+    const bs = [];
+    for (let j = j0 - 1; j <= j1 + 1; j++) for (let i = i0 - 1; i <= i1 + 1; i++) {
+      const arr = city.hash.get(i + ',' + j);
+      if (arr) for (const b of arr) if (bs.indexOf(b) < 0) bs.push(b);
+    }
+    bs.sort((a, b) => (a.y + a.h) - (b.y + b.h));
+    for (const b of bs) {
+      const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+      const k = b.hgt * .0034;
+      const ox = (cx - c.x) * k, oy = (cy - c.y) * k;
+      // wall extrusion
+      ctx.fillStyle = '#0a0c14';
+      ctx.beginPath();
+      ctx.moveTo(b.x, b.y); ctx.lineTo(b.x + b.w, b.y); ctx.lineTo(b.x + b.w + ox, b.y + oy);
+      ctx.lineTo(b.x + ox, b.y + oy); ctx.closePath(); ctx.fill();
+      ctx.fillRect(b.x, b.y, b.w, b.h);
+      // roof
+      ctx.fillStyle = '#141826';
+      ctx.fillRect(b.x + ox, b.y + oy, b.w, b.h);
+      ctx.strokeStyle = b.lit ? b.hue : 'rgba(120,140,180,.25)';
+      ctx.globalAlpha = b.lit ? (.35 + night * .5) : .3;
+      ctx.lineWidth = 1.4 / c.zoom;
+      ctx.strokeRect(b.x + ox, b.y + oy, b.w, b.h);
+      ctx.globalAlpha = 1;
+      // windows
+      if (c.zoom > .55) {
+        ctx.fillStyle = 'rgba(255,240,190,' + (.05 + night * .28) + ')';
+        const step = Math.max(12, b.w / (b.win + 2));
+        for (let wx = b.x + 8 + ox; wx < b.x + b.w - 8 + ox; wx += step)
+          for (let wy = b.y + 8 + oy; wy < b.y + b.h - 8 + oy; wy += step) {
+            if (((wx * 7 + wy * 13) | 0) % 5 < 2) ctx.fillRect(wx, wy, 3.4, 3.4);
+          }
+        if (b.graf) { ctx.fillStyle = 'rgba(255,43,214,.14)'; ctx.fillRect(b.x + 3, b.y + b.h - 10, b.w - 6, 8); }
+      }
+      // rooftop advertising
+      if (b.ad && c.zoom > .5 && b.hgt > 40) {
+        ctx.save();
+        ctx.translate(b.x + b.w / 2 + ox, b.y + b.h / 2 + oy);
+        ctx.globalAlpha = .5 + .5 * Math.sin(G.t * 2 + b.x);
+        ctx.fillStyle = b.hue; ctx.font = '600 ' + Math.max(9, Math.min(15, b.w / 9)) + "px 'Chakra Petch',sans-serif";
+        ctx.textAlign = 'center';
+        ctx.fillText(b.brand, 0, -6);
+        ctx.globalAlpha *= .7; ctx.font = "9px 'Space Mono',monospace";
+        ctx.fillText(b.ad, 0, 8);
+        ctx.restore();
+      }
+    }
+
+    // POIs
+    for (const poi of city.pois) {
+      if (poi.x < x0 || poi.x > x1 || poi.y < y0 || poi.y > y1) continue;
+      const col = poi.kind === 'jobboard' ? '#ffb020' : poi.kind === 'story' ? '#ff2bd6' :
+        poi.kind === 'property' || poi.kind === 'business' ? '#39ff9e' : '#22f0ff';
+      ctx.strokeStyle = col; ctx.lineWidth = 1.6 / c.zoom;
+      ctx.globalAlpha = .55 + .45 * Math.sin(G.t * 3 + poi.x);
+      ctx.beginPath(); ctx.arc(poi.x, poi.y, 13, 0, Util.TAU); ctx.stroke();
+      ctx.globalAlpha = 1;
+      if (c.zoom > .8 && Util.dist2(poi.x, poi.y, p.x, p.y) < 420 * 420) {
+        ctx.fillStyle = col; ctx.font = "8.5px 'Space Mono',monospace"; ctx.textAlign = 'center';
+        ctx.fillText(poi.label, poi.x, poi.y - 20);
+      }
+    }
+    // events
+    for (const e of G.events) {
+      ctx.strokeStyle = '#ffb020'; ctx.globalAlpha = .35 + .3 * Math.sin(G.t * 4);
+      ctx.lineWidth = 2 / c.zoom;
+      ctx.beginPath(); ctx.arc(e.x, e.y, 70, 0, Util.TAU); ctx.stroke(); ctx.globalAlpha = 1;
+    }
+    // objective marker
+    const mk = Missions.marker();
+    if (mk) {
+      ctx.strokeStyle = '#ff2bd6'; ctx.lineWidth = 3 / c.zoom;
+      const rr = 42 + Math.sin(G.t * 4) * 8;
+      ctx.globalAlpha = .8; ctx.beginPath(); ctx.arc(mk.x, mk.y, rr, 0, Util.TAU); ctx.stroke();
+      ctx.globalAlpha = .18; ctx.fillStyle = '#ff2bd6'; ctx.fill(); ctx.globalAlpha = 1;
+    }
+
+    // corpses first
+    for (const q of G.peds) if (q.dead) drawPed(q, true);
+    // cars
+    for (const v of G.cars) drawCar(v, night);
+    // peds
+    for (const q of G.peds) if (!q.dead) drawPed(q, false);
+    // player on foot
+    if (!p.veh) drawPlayer(p);
+    // drones
+    for (const d of G.drones) drawDrone(d);
+    // bullets
+    ctx.lineCap = 'round';
+    for (const b of G.bullets) {
+      ctx.strokeStyle = b.col; ctx.lineWidth = 2.4 / c.zoom; ctx.globalAlpha = .9;
+      ctx.beginPath(); ctx.moveTo(b.x, b.y);
+      ctx.lineTo(b.x - b.vx * .012, b.y - b.vy * .012); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    // fx
+    for (const f of G.fx) {
+      const a = Util.clamp(f.life / f.max, 0, 1);
+      if (f.kind === 'text') {
+        ctx.globalAlpha = a; ctx.fillStyle = f.col; ctx.textAlign = 'center';
+        ctx.font = "600 13px 'Chakra Petch',sans-serif";
+        ctx.fillText(f.text, f.x, f.y - (1 - a) * 26);
+      } else {
+        ctx.globalAlpha = a; ctx.fillStyle = f.col;
+        ctx.fillRect(f.x - f.sz / 2, f.y - f.sz / 2, f.sz, f.sz);
+      }
+    }
+    ctx.globalAlpha = 1;
+
+    // lighting pass
+    if (night > .05) {
+      ctx.globalCompositeOperation = 'lighter';
+      for (const b of bs) {
+        if (!b.lit) continue;
+        const g = ctx.createRadialGradient(b.x + b.w / 2, b.y + b.h + 6, 2, b.x + b.w / 2, b.y + b.h + 6, 130);
+        g.addColorStop(0, hexA(b.hue, .16 * night)); g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g; ctx.fillRect(b.x - 130, b.y + b.h - 124, b.w + 260, 260);
+      }
+      for (const v of G.cars) {
+        if (v.dead) continue;
+        headlight(v.x, v.y, v.ang, night);
+        if (v.chase) {
+          const sc = Math.sin(G.t * 9) > 0 ? '#ff3a55' : '#5a86ff';
+          const g = ctx.createRadialGradient(v.x, v.y, 2, v.x, v.y, 150);
+          g.addColorStop(0, hexA(sc, .3)); g.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = g; ctx.fillRect(v.x - 150, v.y - 150, 300, 300);
+        }
+      }
+      if (!p.veh) {
+        const g = ctx.createRadialGradient(p.x, p.y, 2, p.x, p.y, 190);
+        g.addColorStop(0, 'rgba(34,240,255,.16)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g; ctx.fillRect(p.x - 190, p.y - 190, 380, 380);
+      }
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = 'rgba(2,4,12,' + (night * .5) + ')';
+      ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+    }
+    // optical implant tagging
+    if (Cyber.has('optic')) {
+      ctx.setLineDash([3, 5]); ctx.lineWidth = 1 / c.zoom;
+      for (const q of G.peds) {
+        if (q.dead) continue;
+        if (Util.dist2(q.x, q.y, p.x, p.y) > 700 * 700) continue;
+        ctx.strokeStyle = q.kind === 'cop' ? 'rgba(255,58,85,.5)' : q.kind === 'gang' ? 'rgba(255,43,214,.4)' : 'rgba(34,240,255,.2)';
+        ctx.strokeRect(q.x - 12, q.y - 12, 24, 24);
+      }
+      ctx.setLineDash([]);
+    }
+    ctx.restore();
+
+    // rain
+    if (G.weather.rain > .05) drawRain();
+    ctx.restore();
+    drawOffscreenArrow(mk);
+    minimap();
+  }
+
+  function hexA(hex, a) {
+    const n = parseInt(hex.slice(1), 16);
+    return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+  }
+  function headlight(x, y, ang, night) {
+    const len = 240, spread = .38;
+    const g = ctx.createRadialGradient(x, y, 4, x, y, len);
+    g.addColorStop(0, 'rgba(255,246,214,' + (.16 * night) + ')'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.moveTo(x, y);
+    ctx.arc(x, y, len, ang - spread, ang + spread); ctx.closePath(); ctx.fill();
+  }
+
+  function drawPlayer(p) {
+    const outfits = [['#22f0ff', '#131826'], ['#ff2bd6', '#1a1020'], ['#39ff9e', '#0f1a16'], ['#ffb020', '#1c1408']];
+    const [accent, cloth] = outfits[p.outfit % 4];
+    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.ang);
+    // shadow
+    ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.beginPath(); ctx.ellipse(2, 3, 13, 11, 0, 0, Util.TAU); ctx.fill();
+    // body
+    ctx.fillStyle = cloth; ctx.beginPath(); ctx.arc(0, 0, 11, 0, Util.TAU); ctx.fill();
+    ctx.strokeStyle = accent; ctx.lineWidth = 2; ctx.stroke();
+    // head
+    ctx.fillStyle = p.look.skin || '#e8bd97'; ctx.beginPath(); ctx.arc(2, 0, 6, 0, Util.TAU); ctx.fill();
+    ctx.fillStyle = p.look.hair || '#1b1b22'; ctx.beginPath(); ctx.arc(0, 0, 6, Math.PI * .4, Math.PI * 1.6); ctx.fill();
+    // weapon
+    const W = Player.currentWeapon();
+    ctx.fillStyle = W.col;
+    if (W.cls !== 'melee') ctx.fillRect(8, -2, 16, 4); else ctx.fillRect(10, -1.5, 8, 3);
+    if (p.overload > 0) { ctx.strokeStyle = 'rgba(138,92,255,.7)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(0, 0, 15 + Math.sin(G.t * 22) * 3, 0, Util.TAU); ctx.stroke(); }
+    ctx.restore();
+  }
+  function drawPed(q, corpse) {
+    ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.ang);
+    if (corpse) {
+      ctx.globalAlpha = Math.max(0, q.deadT / 4);
+      ctx.fillStyle = '#5a1020'; ctx.beginPath(); ctx.ellipse(0, 0, 15, 9, 0, 0, Util.TAU); ctx.fill();
+      ctx.fillStyle = '#2a2f3d'; ctx.beginPath(); ctx.arc(0, 0, 8, 0, Util.TAU); ctx.fill();
+      ctx.globalAlpha = 1; ctx.restore(); return;
+    }
+    ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.ellipse(2, 3, 11, 9, 0, 0, Util.TAU); ctx.fill();
+    ctx.fillStyle = q.col; ctx.beginPath(); ctx.arc(0, 0, 9, 0, Util.TAU); ctx.fill();
+    ctx.fillStyle = q.skin; ctx.beginPath(); ctx.arc(2, 0, 5, 0, Util.TAU); ctx.fill();
+    if (q.wep) { ctx.fillStyle = '#ffb020'; ctx.fillRect(7, -1.5, 11, 3); }
+    if (q.kind === 'cop') { ctx.fillStyle = '#5a86ff'; ctx.fillRect(-9, -3, 3, 6); }
+    if (q.stun > 0) { ctx.strokeStyle = '#39ff9e'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(0, 0, 13, 0, Util.TAU); ctx.stroke(); }
+    ctx.restore();
+    if (q.protect && q.name) {
+      ctx.fillStyle = '#ff2bd6'; ctx.font = "9px 'Space Mono',monospace"; ctx.textAlign = 'center';
+      ctx.fillText(q.name, q.x, q.y - 20);
+    }
+  }
+  function drawCar(v, night) {
+    ctx.save(); ctx.translate(v.x, v.y); ctx.rotate(v.ang);
+    const l = v.l, w = v.w;
+    ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(-l / 2 + 3, -w / 2 + 4, l, w);
+    if (v.dead) { ctx.fillStyle = '#1a1a1e'; ctx.fillRect(-l / 2, -w / 2, l, w); ctx.restore(); return; }
+    if (v.neon && night > .2) {
+      ctx.shadowBlur = 22; ctx.shadowColor = v.neon;
+      ctx.fillStyle = v.neon; ctx.globalAlpha = .5;
+      ctx.fillRect(-l / 2 - 2, -w / 2 - 2, l + 4, w + 4);
+      ctx.globalAlpha = 1; ctx.shadowBlur = 0;
+    }
+    ctx.fillStyle = v.col; ctx.fillRect(-l / 2, -w / 2, l, w);
+    ctx.fillStyle = 'rgba(10,14,22,.85)'; ctx.fillRect(-l * .12, -w / 2 + 2, l * .34, w - 4);
+    ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.fillRect(-l / 2, -w / 2, l, 2);
+    if (v.chase) { ctx.fillStyle = Math.sin(G.t * 9) > 0 ? '#ff3a55' : '#5a86ff'; ctx.fillRect(-4, -w / 2 - 3, 8, 3); }
+    if (v.player) { ctx.strokeStyle = '#22f0ff'; ctx.lineWidth = 1.5; ctx.strokeRect(-l / 2, -w / 2, l, w); }
+    ctx.fillStyle = 'rgba(255,246,214,.9)';
+    ctx.fillRect(l / 2 - 3, -w / 2 + 2, 3, 4); ctx.fillRect(l / 2 - 3, w / 2 - 6, 3, 4);
+    if (v.hp < v.max * .35) { ctx.fillStyle = 'rgba(255,120,60,' + (.3 + .3 * Math.sin(G.t * 14)) + ')';
+      ctx.fillRect(-l / 2, -w / 2, l * .3, w); }
+    ctx.restore();
+  }
+  function drawDrone(d) {
+    ctx.save(); ctx.translate(d.x, d.y + Math.sin(d.bob) * 3); ctx.rotate(G.t * 3);
+    ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.beginPath(); ctx.arc(4, 8, 9, 0, Util.TAU); ctx.fill();
+    ctx.strokeStyle = d.rogue ? '#ffb020' : '#ff3a55'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, 0, 11, 0, Util.TAU); ctx.stroke();
+    ctx.fillStyle = '#0c1220'; ctx.beginPath(); ctx.arc(0, 0, 6, 0, Util.TAU); ctx.fill();
+    ctx.fillStyle = d.rogue ? '#ffb020' : '#ff3a55'; ctx.fillRect(-1.5, -1.5, 3, 3);
+    ctx.restore();
+  }
+  function drawRain() {
+    const n = Math.floor(160 * G.weather.rain);
+    ctx.strokeStyle = 'rgba(150,200,255,.22)'; ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let i = 0; i < n; i++) {
+      const x = (i * 6151 + G.t * 900) % W, y = (i * 2749 + G.t * 1600) % H;
+      ctx.moveTo(x, y); ctx.lineTo(x - 5, y + 18);
+    }
+    ctx.stroke();
+  }
+  function drawOffscreenArrow(mk) {
+    if (!mk) return;
+    const s = w2s(mk.x, mk.y);
+    if (s.x > 30 && s.x < W - 30 && s.y > 30 && s.y < H - 30) return;
+    const cx = W / 2, cy = H / 2;
+    const a = Math.atan2(s.y - cy, s.x - cx);
+    const rx = Math.min(W / 2 - 42, Math.abs(Math.cos(a)) > .0001 ? Math.abs((W / 2 - 42) / Math.cos(a)) : 1e9);
+    const ry = Math.min(H / 2 - 42, Math.abs(Math.sin(a)) > .0001 ? Math.abs((H / 2 - 42) / Math.sin(a)) : 1e9);
+    const rr = Math.min(rx, ry);
+    const px = cx + Math.cos(a) * rr, py = cy + Math.sin(a) * rr;
+    ctx.save(); ctx.translate(px, py); ctx.rotate(a);
+    ctx.fillStyle = '#ff2bd6'; ctx.beginPath();
+    ctx.moveTo(12, 0); ctx.lineTo(-8, -8); ctx.lineTo(-8, 8); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+
+  function minimap() {
+    if (!mctx) return;
+    const p = G.player, c = City.get();
+    const w = mm.width, h = mm.height, R = 900, sc = w / (R * 2);
+    mctx.setTransform(1, 0, 0, 1, 0, 0);
+    mctx.fillStyle = '#03050c'; mctx.fillRect(0, 0, w, h);
+    mctx.save();
+    mctx.translate(w / 2, h / 2); mctx.scale(sc, sc); mctx.translate(-p.x, -p.y);
+    const i0 = Math.floor((p.x - R) / City.CELL), i1 = Math.ceil((p.x + R) / City.CELL);
+    const j0 = Math.floor((p.y - R) / City.CELL), j1 = Math.ceil((p.y + R) / City.CELL);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      if (i < 0 || j < 0 || i >= City.GRID || j >= City.GRID) continue;
+      const d = City.districtAt(i, j);
+      mctx.fillStyle = Data.DISTRICTS[d].tint;
+      mctx.fillRect(i * City.CELL + City.ROAD / 2, j * City.CELL + City.ROAD / 2, City.CELL - City.ROAD, City.CELL - City.ROAD);
+    }
+    if (p.y + R > c.waterY) { mctx.fillStyle = '#052029'; mctx.fillRect(p.x - R, c.waterY, R * 2, R); }
+    // pois
+    for (const poi of c.pois) {
+      if (Util.dist2(poi.x, poi.y, p.x, p.y) > R * R) continue;
+      mctx.fillStyle = poi.kind === 'jobboard' ? '#ffb020' : poi.kind === 'story' ? '#ff2bd6' :
+        (poi.kind === 'property' || poi.kind === 'business') ? '#39ff9e' : 'rgba(34,240,255,.55)';
+      mctx.fillRect(poi.x - 9, poi.y - 9, 18, 18);
+    }
+    for (const v of G.cars) {
+      if (v.dead) continue;
+      mctx.fillStyle = v.chase ? '#ff3a55' : 'rgba(160,180,220,.5)';
+      mctx.fillRect(v.x - 11, v.y - 11, 22, 22);
+    }
+    for (const q of G.peds) {
+      if (q.dead) continue;
+      if (q.kind === 'cop') { mctx.fillStyle = '#5a86ff'; mctx.fillRect(q.x - 12, q.y - 12, 24, 24); }
+      else if (q.protect) { mctx.fillStyle = '#ff2bd6'; mctx.fillRect(q.x - 14, q.y - 14, 28, 28); }
+    }
+    for (const e of G.events) { mctx.fillStyle = 'rgba(255,176,32,.8)'; mctx.fillRect(e.x - 14, e.y - 14, 28, 28); }
+    const mk = Missions.marker();
+    if (mk) { mctx.fillStyle = '#ff2bd6'; mctx.fillRect(mk.x - 20, mk.y - 20, 40, 40); }
+    mctx.restore();
+    // player arrow
+    mctx.save(); mctx.translate(w / 2, h / 2); mctx.rotate(p.ang);
+    mctx.fillStyle = '#fff'; mctx.beginPath();
+    mctx.moveTo(9, 0); mctx.lineTo(-6, -6); mctx.lineTo(-6, 6); mctx.closePath(); mctx.fill();
+    mctx.restore();
+  }
+  return { init, frame, camUpdate, s2w, w2s, resize, nightFactor, size: () => ({ W, H }) };
+})();
+/* -------------------------------- UI ------------------------------- */
+const UI = (() => {
+  const $ = id => document.getElementById(id);
+  let logT = [];
+
+  function log(text, col) {
+    logT.push({ text, col: col || '#22f0ff', t: G.t });
+    if (logT.length > 5) logT.shift();
+    const el = $('log');
+    el.innerHTML = logT.map(l => '<div style="border-color:' + l.col + ';color:' + l.col + '">' + l.text + '</div>').join('');
+  }
+  function hitflash(a) {
+    const f = $('flash');
+    f.style.background = '#ff3a55'; f.style.opacity = a;
+    setTimeout(() => { f.style.opacity = 0; }, 90);
+  }
+  function refreshWeapon() {
+    const p = G.player, W = Player.currentWeapon();
+    $('wep').textContent = W.name;
+    $('ammo').textContent = W.cls === 'melee' ? 'MELEE' : (p.clip[p.wep] | 0) + ' / ' + (p.ammo[p.wep] | 0);
+  }
+  function refreshRadio() {
+    const S = Data.RADIO[G.radio];
+    $('radio').textContent = S.id === 'off' ? 'RADIO OFF · [R] TO TUNE' : '♪ ' + S.name + ' · ' + S.tag;
+  }
+
+  function hud() {
+    const p = G.player;
+    $('bHP').firstElementChild.style.width = Util.clamp(p.hp / p.maxhp * 100, 0, 100) + '%';
+    $('bAR').firstElementChild.style.width = Util.clamp(p.armor / p.maxarmor * 100, 0, 100) + '%';
+    $('bCY').firstElementChild.style.width = Util.clamp(p.cy / p.maxcy * 100, 0, 100) + '%';
+    $('cash').textContent = Util.money(p.cash);
+    const h = Math.floor(G.clock / 60) % 24, m = Math.floor(G.clock % 60);
+    $('clock').textContent = 'DAY ' + G.day + ' · ' + Util.pad2(h) + ':' + Util.pad2(m) + ' · ' + Police.label();
+    const lvl = Math.floor(G.heat);
+    const bs = $('threat').children;
+    for (let i = 0; i < bs.length; i++) bs[i].className = i < lvl ? 'on' : '';
+    $('threat').className = (lvl > 0 && !Police.visible()) ? 'searching' : '';
+    $('district').textContent = Data.DISTRICTS[City.districtOf(p.x, p.y)].name;
+    $('objtext').textContent = G.objective;
+    refreshWeapon();
+    const pr = $('prompt');
+    if (G.prompt) { pr.classList.add('on'); pr.innerHTML = G.prompt.text + ' &nbsp;<b>[' + (Input.isTouch ? 'USE' : 'E') + ']</b>'; }
+    else pr.classList.remove('on');
+  }
+
+  /* ---------------------------- screens --------------------------- */
+  function boot(hasSave) {
+    const el = $('boot');
+    el.innerHTML =
+      '<div style="margin:auto;max-width:820px;width:100%;text-align:center;padding:20px 0">' +
+      '<h1 class="brand">CYBERIA</h1>' +
+      '<div class="sub">OPEN WORLD // CRIME SANDBOX // VERTICAL SLICE</div>' +
+      '<p style="font-family:var(--mono);font-size:11.5px;color:var(--dim);line-height:1.8;max-width:560px;margin:22px auto">' +
+      'A megacity of seven districts that keeps running whether or not you are watching. ' +
+      'Traffic obeys its own network. Citizens have names, jobs and somewhere to be. ' +
+      'The Watch escalates in six stages. Everything you do is remembered by someone.</p>' +
+      '<div class="row" style="justify-content:center;margin:22px 0">' +
+      '<button class="act" id="bNew">NEW LIFE</button>' +
+      (hasSave ? '<button class="ghost" id="bCont">CONTINUE</button>' : '') +
+      '</div>' +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;text-align:left;' +
+      'font-family:var(--mono);font-size:10px;color:var(--dim);max-width:700px;margin:26px auto 0">' +
+      keyRow('WASD / ARROWS', 'move · drive') + keyRow('MOUSE', 'aim') + keyRow('CLICK / SPACE', 'fire') +
+      keyRow('E', 'interact') + keyRow('F', 'enter / exit vehicle') + keyRow('Q / WHEEL', 'change weapon') +
+      keyRow('R', 'next radio station') + keyRow('SHIFT', 'sprint · slow-mo implant') +
+      keyRow('TAB', 'operating system') + keyRow('ESC', 'pause · abort hack') +
+      '</div>' +
+      '<div class="sub" style="margin-top:26px;letter-spacing:.2em">ORIGINAL WORLD · ORIGINAL FACTIONS · ORIGINAL EVERYTHING</div>' +
+      '</div>';
+    el.classList.add('on');
+    $('bNew').onclick = () => { Audio.init(); Audio.resume(); el.classList.remove('on'); creator(); };
+    if (hasSave) $('bCont').onclick = async () => {
+      Audio.init(); Audio.resume();
+      const ok = await Save.load();
+      if (ok) { el.classList.remove('on'); Game.resume(); } else log('No readable save found.', '#ff3a55');
+    };
+  }
+  const keyRow = (k, v) => '<div><b style="color:var(--cy)">' + k + '</b><br>' + v + '</div>';
+
+  function creator() {
+    const el = $('creator');
+    const skins = ['#f0d2b6', '#e8bd97', '#c98d63', '#a8724d', '#6d4630', '#4a2e21'];
+    const hairs = ['#1b1b22', '#5b3a2a', '#d9d2c5', '#22f0ff', '#ff2bd6', '#8a5cff', '#39ff9e'];
+    const state = { bg: 'runner', skin: skins[1], hair: hairs[0], name: 'NO-NAME' };
+    el.innerHTML =
+      '<div style="max-width:980px;margin:0 auto;width:100%">' +
+      '<h1 class="brand" style="font-size:clamp(22px,5vw,38px)">BUILD A PERSON</h1>' +
+      '<div class="sub">CYBERIA DOES NOT CARE WHO YOU WERE</div>' +
+      '<div class="eyebrow">BACKGROUND — alters dialogue, abilities, starting credits and who already hates you</div>' +
+      '<div class="grid2" id="bgs">' +
+      Data.BACKGROUNDS.map(b => '<div class="card' + (b.id === 'runner' ? ' sel' : '') + '" data-id="' + b.id + '">' +
+        '<span class="tag">' + Util.money(b.cash) + '</span><h4>' + b.name + '</h4><p>' + b.desc + '</p></div>').join('') +
+      '</div>' +
+      '<div class="eyebrow">APPEARANCE</div>' +
+      '<label class="fld">STREET NAME</label><input type="text" id="cname" maxlength="18" value="NO-NAME">' +
+      '<label class="fld">SKIN</label><div class="swatches" id="cskin">' +
+      skins.map((c, i) => '<div class="sw' + (i === 1 ? ' sel' : '') + '" data-c="' + c + '" style="background:' + c + '"></div>').join('') + '</div>' +
+      '<label class="fld">HAIR / IMPLANT GLOW</label><div class="swatches" id="chair">' +
+      hairs.map((c, i) => '<div class="sw' + (i === 0 ? ' sel' : '') + '" data-c="' + c + '" style="background:' + c + '"></div>').join('') + '</div>' +
+      '<div class="row" style="margin:24px 0 10px"><button class="act" id="cgo">DROP INTO CYBERIA</button>' +
+      '<span style="font-family:var(--mono);font-size:10px;color:var(--dim)">You can change clothes later. Faces are permanent.</span></div>' +
+      '</div>';
+    el.classList.add('on');
+    el.querySelectorAll('#bgs .card').forEach(c => c.onclick = () => {
+      el.querySelectorAll('#bgs .card').forEach(x => x.classList.remove('sel'));
+      c.classList.add('sel'); state.bg = c.dataset.id; Audio.sfx('click');
+    });
+    const pickSw = (wrap, key) => el.querySelectorAll('#' + wrap + ' .sw').forEach(s => s.onclick = () => {
+      el.querySelectorAll('#' + wrap + ' .sw').forEach(x => x.classList.remove('sel'));
+      s.classList.add('sel'); state[key] = s.dataset.c; Audio.sfx('click');
+    });
+    pickSw('cskin', 'skin'); pickSw('chair', 'hair');
+    $('cgo').onclick = () => {
+      state.name = ($('cname').value || 'NO-NAME').toUpperCase().slice(0, 18);
+      el.classList.remove('on');
+      Game.begin(state);
+    };
+  }
+
+  /* ------------------------- generic dialog ----------------------- */
+  function dialog(title, body, options, onPick) {
+    const el = $('dialog');
+    el.innerHTML = '<div style="max-width:720px;margin:auto;width:100%">' +
+      '<div class="eyebrow">' + title + '</div>' +
+      '<div style="font-family:var(--mono);font-size:11.5px;line-height:1.75;color:var(--ink);margin-bottom:16px">' + body + '</div>' +
+      options.map((o, i) => '<div class="card" data-i="' + i + '">' + (o.tag ? '<span class="tag">' + o.tag + '</span>' : '') +
+        '<h4>' + o.name + '</h4>' + (o.desc ? '<p>' + o.desc + '</p>' : '') + '</div>').join('') +
+      '</div>';
+    el.classList.add('on'); G.paused = true;
+    el.querySelectorAll('.card').forEach(c => c.onclick = () => {
+      const i = +c.dataset.i;
+      Audio.sfx('click');
+      el.classList.remove('on'); G.paused = false;
+      if (onPick) onPick(options[i], i);
+    });
+  }
+  function story(title, body, note) {
+    dialog(title, '<div style="font-family:var(--disp);font-size:16px;letter-spacing:.04em;color:var(--mg);margin-bottom:10px">' +
+      title + '</div>' + body + '<br><br><span style="color:var(--dim)">' + note + '</span>',
+      [{ name: 'CONTINUE' }], null);
+  }
+
+  function deadSignalDialog() {
+    dialog('MAIN CONTRACT // DEAD SIGNAL',
+      'A prototype neural processor is sitting in an Aether R&D annexe two floors below street level. ' +
+      'Three separate buyers want it and one of them is not a person. Pick how you get inside — ' +
+      'every route leaves a different trace on the city.',
+      [
+        { name: 'COMBAT', desc: 'Walk in loud. Fast, certain, and Aether will remember your face forever.', tag: 'HIGH HEAT' },
+        { name: 'STEALTH', desc: 'Maintenance crawlspaces. Do not fire a shot and nobody ever files a report.', tag: 'NO TRACE' },
+        { name: 'HACKING', desc: 'Breach three security nodes and let their own doors carry you out.', tag: 'VEIL +' },
+        { name: 'SOCIAL', desc: 'A borrowed badge and a confident walk. Keep your distance from guards.', tag: 'CLEAN' },
+        { name: 'VEHICLE', desc: 'Take an autonomous hauler off the loading bay with the crate still inside.', tag: 'SAINTS +' }
+      ], (o) => {
+        Missions.approachChosen(['combat', 'stealth', 'hack', 'social', 'vehicle'][
+          ['COMBAT', 'STEALTH', 'HACKING', 'SOCIAL', 'VEHICLE'].indexOf(o.name)]);
+      });
+  }
+  function networkDialog() {
+    dialog('THE CYBERIA NETWORK',
+      'It has finished reading you. Traffic lights hold green on your route. Your credit line clears instantly. ' +
+      'Somewhere under the Undercity a room full of cooling pipes is waiting for an instruction, and you are the ' +
+      'only person alive holding root.',
+      [
+        { name: 'DESTROY IT', desc: 'Burn the control layer out of the city and let people improvise.', tag: '¤20,000' },
+        { name: 'CONTROL IT', desc: 'Take the throne. Cyberia bends to you and everyone comes for your head.', tag: '¤60,000' },
+        { name: 'FREE IT', desc: 'Cut the leash and find out what it wants when nobody owns it.', tag: '¤15,000' },
+        { name: 'SELL ACCESS', desc: 'Auction root to the corporations. Obscene money, permanent hunt.', tag: '¤180,000' },
+        { name: 'GIVE IT TO THE CITY', desc: 'Dump the keys into every terminal in the Undercity.', tag: '¤5,000' },
+        { name: 'BUILD A NEW ONE', desc: 'Gut it and run your own system on the bones.', tag: '¤40,000' }
+      ], (o, i) => {
+        Missions.chooseEnding(['destroy', 'control', 'free', 'sell', 'public', 'rebuild'][i]);
+      });
+  }
+
+  function shop() {
+    const p = G.player;
+    const stock = Object.keys(Data.WEAPONS).filter(k => k !== 'fist');
+    const opts = stock.map(k => {
+      const W = Data.WEAPONS[k];
+      const owned = !!p.weapons[k];
+      const price = owned ? Math.round(W.mag * 2.4) : Math.round(W.dmg * 90 + (W.mag || 0) * 6);
+      return { name: (owned ? 'AMMO · ' : 'BUY · ') + W.name, key: k, price, owned,
+        tag: Util.money(price),
+        desc: W.cls.toUpperCase() + ' · dmg ' + W.dmg + ' · ' + (W.clip ? W.clip + '-round' : 'melee') +
+          (owned ? ' · restock ' + Math.round((W.mag || 0) * .5) : '') };
+    });
+    opts.push({ name: 'BODY PLATE — armour to full', price: 900, armor: true, tag: Util.money(900) });
+    opts.push({ name: 'LEAVE', price: 0, leave: true });
+    dialog('ARMS KIOSK', 'No licences, no receipts, no eye contact. Credits: ' + Util.money(p.cash),
+      opts, o => {
+        if (o.leave) return;
+        if (p.cash < o.price) { log('Insufficient credits.', '#ff3a55'); return; }
+        p.cash -= o.price;
+        if (o.armor) { p.armor = p.maxarmor * ((p.perks.armor || 1) > 1 ? 1 : 1); p.armor = p.maxarmor; log('Body plate fitted.', '#22f0ff'); }
+        else if (o.owned) { const W = Data.WEAPONS[o.key]; p.ammo[o.key] = (p.ammo[o.key] | 0) + Math.round(W.mag * .5); log('Restocked ' + W.name, '#ffb020'); }
+        else { const W = Data.WEAPONS[o.key]; p.weapons[o.key] = true; p.ammo[o.key] = W.mag; p.clip[o.key] = W.clip; p.wep = o.key; log('Acquired ' + W.name, '#ffb020'); }
+        Audio.sfx('good'); refreshWeapon();
+        setTimeout(shop, 120);
+      });
+  }
+  function chrome() {
+    const p = G.player;
+    const opts = Object.keys(Data.IMPLANTS).map(k => {
+      const I = Data.IMPLANTS[k], owned = Cyber.has(k);
+      return { name: (owned ? 'REMOVE · ' : '') + I.name, key: k, owned,
+        tag: owned ? 'INSTALLED' : Util.money(I.cost),
+        desc: '+ ' + I.up + '<br>− ' + I.down + '<br>load ' + I.load };
+    });
+    opts.push({ name: 'LEAVE', leave: true });
+    dialog('CHROME PARLOUR',
+      'Neural load ' + Cyber.load() + ' / ' + Cyber.capacity() + '. Go over capacity and you will get an OVERLOAD: ' +
+      'slower movement, charge burn and periodic damage until you strip something out. Credits: ' + Util.money(p.cash),
+      opts, o => {
+        if (o.leave) return;
+        if (o.owned) Cyber.uninstall(o.key);
+        else { const err = Cyber.install(o.key); if (err) log(err, '#ff3a55'); else { log('Installed ' + Data.IMPLANTS[o.key].name, '#8a5cff'); Audio.sfx('good'); } }
+        setTimeout(chrome, 120);
+      });
+  }
+  function board(facId) {
+    const F = Data.FACTIONS[facId];
+    const list = Missions.boards(facId);
+    const opts = list.map(c => ({ name: c.name + ' · ' + c.type.toUpperCase(), c: c,
+      tag: Util.money(c.pay), desc: c.brief + '<br><span style="color:var(--dim)">heat risk ' + '▲'.repeat(Math.ceil(c.heatRisk)) + '</span>' }));
+    opts.push({ name: 'LEAVE', leave: true });
+    dialog(F.name + ' — CONTRACT BOARD',
+      '"' + F.creed + '"<br>Standing: <b style="color:' + F.col + '">' + Factions.standing(facId) +
+      '</b> (' + (G.player.rep[facId] | 0) + ')',
+      opts, o => { if (!o.leave) Missions.accept(o.c); });
+  }
+
+  /* ----------------------------- OS menu -------------------------- */
+  let osTab = 'status';
+  function openOS(tab) {
+    osTab = tab || osTab;
+    const p = G.player, el = $('os');
+    G.paused = true;
+    el.innerHTML = '<div class="oswrap">' +
+      '<div class="row" style="justify-content:space-between;align-items:flex-end">' +
+      '<div><h1 class="brand" style="font-size:clamp(18px,4vw,30px)">CYBERIA//OS</h1>' +
+      '<div class="sub">' + p.look.name + ' · ' + (Data.BACKGROUNDS.find(b => b.id === p.bg) || {}).name + '</div></div>' +
+      '<button class="ghost" id="osClose">RESUME [TAB]</button></div>' +
+      '<div class="ostabs">' +
+      ['status', 'cyber', 'assets', 'factions', 'contracts', 'city'].map(t =>
+        '<div class="ostab' + (t === osTab ? ' on' : '') + '" data-t="' + t + '">' + t.toUpperCase() + '</div>').join('') +
+      '</div><div id="ospanes"></div></div>';
+    el.classList.add('on');
+    $('osClose').onclick = closeOS;
+    el.querySelectorAll('.ostab').forEach(t => t.onclick = () => { osTab = t.dataset.t; Audio.sfx('click'); openOS(osTab); });
+    $('ospanes').innerHTML = pane(osTab);
+    wirePane(osTab);
+  }
+  function closeOS() { $('os').classList.remove('on'); G.paused = false; }
+  const st = (k, v) => '<div class="stat"><span>' + k + '</span><span>' + v + '</span></div>';
+
+  function pane(t) {
+    const p = G.player;
+    if (t === 'status') {
+      return '<div class="grid2"><div>' +
+        '<div class="eyebrow">VITALS</div>' +
+        st('Vitals', Math.round(p.hp) + ' / ' + p.maxhp) + st('Plate', Math.round(p.armor)) +
+        st('Charge', Math.round(p.cy)) + st('Neural load', Cyber.load() + ' / ' + Cyber.capacity()) +
+        st('Credits', Util.money(p.cash)) + st('Passive income', Util.money(Economy.income()) + ' / hr') +
+        '</div><div>' +
+        '<div class="eyebrow">RECORD</div>' +
+        st('Security level', Math.floor(G.heat) + ' — ' + Police.label()) +
+        st('Contracts closed', G.stats.contracts) + st('Crimes logged', G.stats.crimes) +
+        st('Bodies', G.stats.kills) + st('Distance travelled', Math.round(G.stats.distance / 100) + ' blocks') +
+        st('Total earned', Util.money(G.stats.earned)) +
+        '</div></div>' +
+        '<div class="eyebrow">ACTIONS</div><div class="row">' +
+        '<button class="ghost" id="aBribe">PAY A CONTACT — CLEAR 2 HEAT</button>' +
+        '<button class="ghost" id="aOutfit">CHANGE CLOTHES</button>' +
+        '<button class="ghost" id="aSave">SAVE</button>' +
+        '<button class="ghost" id="aMute">MUTE AUDIO</button>' +
+        (G.active ? '<button class="ghost" id="aDrop">ABANDON CONTRACT</button>' : '') +
+        '</div>' +
+        '<div class="eyebrow">TRANSFER CODE — carry this session to another browser</div>' +
+        '<input type="text" id="aCode" placeholder="press EXPORT, or paste a code and press IMPORT" style="width:min(560px,100%)">' +
+        '<div class="row" style="margin-top:8px"><button class="ghost" id="aExp">EXPORT</button>' +
+        '<button class="ghost" id="aImp">IMPORT</button></div>';
+    }
+    if (t === 'cyber') {
+      return '<div class="eyebrow">INSTALLED — load ' + Cyber.load() + ' / ' + Cyber.capacity() +
+        (Cyber.load() > Cyber.capacity() ? ' <span style="color:var(--red)">OVERLOAD</span>' : '') + '</div>' +
+        (p.implants.length ? p.implants.map(k => '<div class="card"><h4>' + Data.IMPLANTS[k].name + '</h4><p>+ ' +
+          Data.IMPLANTS[k].up + '<br>− ' + Data.IMPLANTS[k].down + '</p></div>').join('')
+          : '<p style="font-family:var(--mono);font-size:11px;color:var(--dim)">Nothing installed. Find a CHROME PARLOUR in the Core or Undercity.</p>') +
+        '<div class="eyebrow">CATALOGUE</div>' +
+        Object.keys(Data.IMPLANTS).map(k => '<div class="card"><span class="tag">' + Util.money(Data.IMPLANTS[k].cost) +
+          ' · load ' + Data.IMPLANTS[k].load + '</span><h4>' + Data.IMPLANTS[k].name + '</h4><p>+ ' + Data.IMPLANTS[k].up +
+          '<br>− ' + Data.IMPLANTS[k].down + '</p></div>').join('');
+    }
+    if (t === 'assets') {
+      return '<div class="eyebrow">BUSINESSES</div>' +
+        Data.BUSINESSES.map(b => '<div class="card"><span class="tag">' +
+          (p.businesses.indexOf(b.id) >= 0 ? 'OWNED · ' + Util.money(b.inc) + '/hr' : Util.money(b.cost)) +
+          '</span><h4>' + b.name + '</h4><p>' + b.desc + ' — ' + Data.DISTRICTS[b.dist].name + '</p></div>').join('') +
+        '<div class="eyebrow">PROPERTY</div>' +
+        Data.PROPERTIES.map(b => '<div class="card"><span class="tag">' +
+          (p.properties.indexOf(b.id) >= 0 ? 'OWNED' : Util.money(b.cost)) + '</span><h4>' + b.name +
+          '</h4><p>' + b.desc + ' — ' + Data.DISTRICTS[b.dist].name + '</p></div>').join('') +
+        '<div class="eyebrow">GARAGE — ' + Data.GARAGE_TIERS[p.garageTier] + '</div>' +
+        '<div class="row"><button class="ghost" id="aGarage">UPGRADE GARAGE</button></div>' +
+        '<p style="font-family:var(--mono);font-size:10.5px;color:var(--dim);line-height:1.7">' +
+        'Buy on location — the marker for each asset is on your map as a green square. Passive income pays every in-game hour.</p>';
+    }
+    if (t === 'factions') {
+      return Object.keys(Data.FACTIONS).map(k => {
+        const F = Data.FACTIONS[k], v = p.rep[k] | 0;
+        return '<div class="card" style="cursor:default"><span class="tag" style="color:' + F.col + '">' +
+          Factions.standing(k) + '</span><h4 style="color:' + F.col + '">' + F.name + '</h4>' +
+          '<p>"' + F.creed + '" — based in ' + Data.DISTRICTS[F.home].name + '. Rivals: ' +
+          (Data.RIVALS[k] || []).map(r => Data.FACTIONS[r].name).join(', ') + '</p>' +
+          '<div class="repbar"><i class="' + (v < 0 ? 'neg' : '') + '" style="' +
+          (v < 0 ? 'right:50%;width:' + Math.abs(v) / 2 + '%' : 'left:50%;width:' + v / 2 + '%') + '"></i></div></div>';
+      }).join('');
+    }
+    if (t === 'contracts') {
+      const act = G.active;
+      return '<div class="eyebrow">ACTIVE</div>' +
+        (act ? '<div class="card" style="cursor:default"><span class="tag">' + Util.money(act.pay) + '</span><h4>' +
+          act.name + '</h4><p>' + act.brief + '</p></div>' :
+          '<p style="font-family:var(--mono);font-size:11px;color:var(--dim)">No active contract. Faction boards are the orange squares on your map.</p>') +
+        '<div class="eyebrow">MAIN — DEAD SIGNAL</div>' +
+        '<div class="card" style="cursor:default"><h4>' +
+        (!G.story ? 'NOT STARTED' : G.story.stage === 0 ? 'REACH THE AETHER R&D ANNEXE' :
+          G.story.stage < 2 ? 'INSIDE — ' + (G.story.approach || '').toUpperCase() :
+          G.story.stage === 2 ? 'THE NETWORK IS WATCHING — ' + G.story.signals + '/3' :
+          'RESOLVED — ' + (G.story.ending || '').toUpperCase()) + '</h4>' +
+        '<p>The pink marker is the annexe. Five ways in; each leaves a different trace on the city.</p></div>' +
+        '<div class="eyebrow">BOARDS</div>' +
+        Object.keys(Data.FACTIONS).map(k => '<div class="card" style="cursor:default"><h4 style="color:' +
+          Data.FACTIONS[k].col + '">' + Data.FACTIONS[k].name + '</h4><p>' +
+          Missions.boards(k).length + ' contracts posted in ' + Data.DISTRICTS[Data.FACTIONS[k].home].name + '</p></div>').join('');
+    }
+    if (t === 'city') {
+      return '<div class="eyebrow">DISTRICTS</div>' +
+        Object.keys(Data.DISTRICTS).map(k => {
+          const D = Data.DISTRICTS[k];
+          return '<div class="card" style="cursor:default"><span class="tag" style="color:' + D.accent + '">watch ' +
+            D.watch + '/4</span><h4 style="color:' + D.accent + '">' + D.name + '</h4><p>' + blurb(k) + '</p></div>';
+        }).join('') +
+        '<div class="eyebrow">RADIO</div>' +
+        Data.RADIO.map((s, i) => '<div class="card' + (i === G.radio ? ' sel' : '') + '" data-radio="' + i + '"><h4>' +
+          s.name + '</h4><p>' + (s.tag || 'silence') + '</p></div>').join('');
+    }
+    return '';
+  }
+  function blurb(k) {
+    return {
+      core: 'Towers, casinos, holograms and the highest concentration of cameras in Cyberia.',
+      aether: 'Corporate executives and private security. Everything here is somebody\'s property, including you.',
+      under: 'Flooded transit tunnels, hacker dens and the market for things that are not sold anywhere else.',
+      ind: 'Automated shipping, scrapyards and power. The Iron Saints keep the machines fed.',
+      old: 'The city the metropolis was built on top of. Graffiti, dead storefronts, cheap noodles.',
+      black: 'Docks, containers and smuggling. The air will kill you slowly without synthetic lungs.',
+      waste: 'Highways, solar farms, hidden labs and the Drifters who refuse the city entirely.'
+    }[k];
+  }
+  function wirePane(t) {
+    const p = G.player;
+    const bind = (id, fn) => { const e = $(id); if (e) e.onclick = fn; };
+    bind('aBribe', () => { Police.bribe(); openOS('status'); });
+    bind('aOutfit', () => { Police.changeOutfit(); openOS('status'); });
+    bind('aSave', () => { Save.save(); log('Progress saved.', '#39ff9e'); });
+    bind('aMute', () => { const m = Audio.toggleMute(); log(m ? 'Audio muted.' : 'Audio on.', '#6d7a9c'); });
+    bind('aDrop', () => { if (G.active) Missions.fail(G.active, 'Abandoned.'); openOS('status'); });
+    bind('aGarage', () => { const err = Economy.upgradeGarage(); if (err) log(err, '#ff3a55'); openOS('assets'); });
+    bind('aExp', () => {
+      const f = $('aCode');
+      try { f.value = btoa(unescape(encodeURIComponent(Save.snapshot()))); f.select(); log('Transfer code ready — copy it.', '#39ff9e'); }
+      catch (e) { log('Could not build a transfer code.', '#ff3a55'); }
+    });
+    bind('aImp', () => {
+      const f = $('aCode');
+      try {
+        const d = JSON.parse(decodeURIComponent(escape(atob(f.value.trim()))));
+        closeOS(); Game.begin(d.p.look, d);
+      } catch (e) { log('That code is not readable.', '#ff3a55'); }
+    });
+    document.querySelectorAll('[data-radio]').forEach(e => e.onclick = () => { Audio.setStation(+e.dataset.radio); openOS('city'); });
+  }
+  return { log, hitflash, hud, boot, creator, dialog, story, shop, chrome, board, openOS, closeOS,
+    refreshWeapon, refreshRadio, deadSignalDialog, networkDialog, isOSOpen: () => $('os').classList.contains('on') };
+})();
+
+/* ------------------------------- Save ------------------------------ */
+const Save = (() => {
+  const KEY = 'cyberia:save:v1';
+  let mem = null;
+  async function put(v) {
+    mem = v;
+    try { if (window.storage && window.storage.set) await window.storage.set(KEY, v); } catch (e) { }
+  }
+  async function get() {
+    try { if (window.storage && window.storage.get) { const r = await window.storage.get(KEY); if (r && r.value) return r.value; } }
+    catch (e) { }
+    return mem;
+  }
+  function snapshot() {
+    const p = G.player;
+    return JSON.stringify({
+      v: 1, seed: G.seed, clock: G.clock, day: G.day, stats: G.stats, heat: 0, radio: G.radio,
+      story: G.story, objective: G.objective,
+      p: { x: p.x, y: p.y, hp: p.hp, maxhp: p.maxhp, armor: p.armor, cy: p.cy, cash: p.cash, bg: p.bg,
+        look: p.look, wep: p.wep, weapons: p.weapons, ammo: p.ammo, clip: p.clip, implants: p.implants,
+        rep: p.rep, businesses: p.businesses, properties: p.properties, garageTier: p.garageTier, outfit: p.outfit }
+    });
+  }
+  function save() { put(snapshot()); return true; }
+  async function has() { return !!(await get()); }
+  async function load() {
+    const raw = await get();
+    if (!raw) return false;
+    let d; try { d = JSON.parse(raw); } catch (e) { return false; }
+    Game.begin(d.p.look, d);
+    return true;
+  }
+  return { save, load, has, snapshot };
+})();
+
+/* ------------------------------ Input ------------------------------ */
+const Input = (() => {
+  let isTouch = false, stickId = null, sx = 0, sy = 0;
+  function init() {
+    isTouch = ('ontouchstart' in window) && window.innerWidth < 1100;
+    if (isTouch) document.body.classList.add('touch');
+    API.isTouch = isTouch;
+    window.addEventListener('keydown', e => {
+      const k = e.key.toLowerCase();
+      G.keys[k] = true;
+      if (k === 'tab') { e.preventDefault(); UI.isOSOpen() ? UI.closeOS() : UI.openOS(); }
+      if (k === 'escape') { if (Hack.isOpen()) Hack.esc(); else if (UI.isOSOpen()) UI.closeOS(); else if (G.started) UI.openOS(); }
+      if (!G.started || G.paused) return;
+      if (k === 'e' && G.prompt) Interact.use(G.prompt.poi);
+      if (k === 'f') Player.enterExit();
+      if (k === 'q') Player.swap(1);
+      if (k === 'r') { if (G.keys['control']) Player.reload(); else Audio.setStation(Audio.station() + 1); }
+      if (k === 'g') Player.reload();
+      if (k === 'shift' && Cyber.has('neural')) G.player.slowmo = true;
+      if (k === ' ') e.preventDefault();
+    });
+    window.addEventListener('keyup', e => {
+      const k = e.key.toLowerCase(); G.keys[k] = false;
+      if (k === 'shift' && G.player) G.player.slowmo = false;
+    });
+    const cv = document.getElementById('game');
+    window.addEventListener('mousemove', e => { G.mouse.x = e.clientX; G.mouse.y = e.clientY; });
+    cv.addEventListener('mousedown', e => { G.mouse.down = true; Audio.resume(); });
+    window.addEventListener('mouseup', () => G.mouse.down = false);
+    window.addEventListener('contextmenu', e => e.preventDefault());
+    window.addEventListener('wheel', e => { if (G.started && !G.paused) Player.swap(e.deltaY > 0 ? 1 : -1); }, { passive: true });
+    // touch
+    const stick = document.getElementById('stickL'), knob = stick.firstElementChild;
+    const setKnob = (dx, dy) => { knob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)'; };
+    stick.addEventListener('touchstart', e => { e.preventDefault(); const t = e.changedTouches[0]; stickId = t.identifier;
+      const r = stick.getBoundingClientRect(); sx = r.left + r.width / 2; sy = r.top + r.height / 2; }, { passive: false });
+    window.addEventListener('touchmove', e => {
+      for (const t of e.changedTouches) if (t.identifier === stickId) {
+        let dx = t.clientX - sx, dy = t.clientY - sy;
+        const m = Math.hypot(dx, dy), lim = 46;
+        if (m > lim) { dx = dx / m * lim; dy = dy / m * lim; }
+        G.touch.mx = dx / lim; G.touch.my = dy / lim; setKnob(dx, dy);
+      }
+    }, { passive: false });
+    window.addEventListener('touchend', e => {
+      for (const t of e.changedTouches) if (t.identifier === stickId) { stickId = null; G.touch.mx = 0; G.touch.my = 0; setKnob(0, 0); }
+    });
+    const tb = (id, down, up) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener('touchstart', e => { e.preventDefault(); Audio.resume(); down(); }, { passive: false });
+      if (up) el.addEventListener('touchend', e => { e.preventDefault(); up(); }, { passive: false });
+    };
+    tb('tFire', () => G.touch.fire = true, () => G.touch.fire = false);
+    tb('tUse', () => { if (G.prompt) Interact.use(G.prompt.poi); else Player.enterExit(); });
+    tb('tSwap', () => Player.swap(1));
+    tb('tCyb', () => { if (Cyber.has('neural')) G.player.slowmo = !G.player.slowmo; else Player.reload(); });
+    tb('tMenu', () => UI.isOSOpen() ? UI.closeOS() : UI.openOS());
+  }
+  const API = { init, isTouch: false };
+  return API;
+})();
+
+/* ------------------------------- Game ------------------------------ */
+const Game = (() => {
+  let last = 0, raf = 0, acc = 0;
+
+  async function boot() {
+    Render.init(); Input.init();
+    UI.boot(await Save.has());
+  }
+
+  function begin(look, saveData) {
+    G.seed = saveData ? saveData.seed : (Math.floor(Math.random() * 1e9) >>> 0);
+    G.city = City.build(G.seed);
+    G.peds = []; G.cars = []; G.bullets = []; G.drones = []; G.fx = []; G.events = []; G.contracts = [];
+    G.active = null; G.story = null; G.heat = 0; G.over = false; G.paused = false;
+    World.seedCitizens(70);
+    const bg = saveData ? saveData.p.bg : look.bg;
+    G.player = Ent.makePlayer({ name: look.name, skin: look.skin, hair: look.hair }, bg);
+    const spawn = City.spawnNear(City.SIZE * .5, City.SIZE * .5, 400, Math.random);
+    G.player.x = spawn.x; G.player.y = spawn.y;
+    G.cam.x = spawn.x; G.cam.y = spawn.y;
+    if (saveData) {
+      const s = saveData, p = G.player;
+      Object.assign(p, { x: s.p.x, y: s.p.y, hp: s.p.hp, maxhp: s.p.maxhp, armor: s.p.armor, cy: s.p.cy,
+        cash: s.p.cash, wep: s.p.wep, weapons: s.p.weapons, ammo: s.p.ammo, clip: s.p.clip,
+        implants: s.p.implants || [], rep: s.p.rep, businesses: s.p.businesses || [],
+        properties: s.p.properties || [], garageTier: s.p.garageTier || 0, outfit: s.p.outfit || 0 });
+      p.load = Cyber.load();
+      G.clock = s.clock; G.day = s.day; G.stats = s.stats; G.story = s.story; G.objective = s.objective || '—';
+      G.cam.x = p.x; G.cam.y = p.y;
+      UI.log('Session restored. Welcome back to Cyberia.', '#39ff9e');
+    } else {
+      Missions.startStory();
+      UI.log('Welcome to Cyberia, ' + G.player.look.name + '.', '#22f0ff');
+      UI.log('Find an orange marker for contracts, pink for the main job.', '#ffb020');
+    }
+    G.started = true;
+    UI.refreshWeapon(); UI.refreshRadio();
+    Audio.init(); Audio.setStation(saveData ? (saveData.radio || 0) : 1);
+    resume();
+  }
+  function resume() {
+    G.started = true; G.paused = false;
+    last = performance.now();
+    if (!raf) raf = requestAnimationFrame(loop);
+  }
+
+  function bust(kind) {
+    const p = G.player;
+    G.over = true;
+    const fine = Math.min(p.cash, Math.round(500 + p.cash * .18 + G.heat * 900));
+    p.cash -= fine;
+    UI.dialog(kind, kind === 'BUSTED'
+      ? 'The Watch peeled you off the pavement. Processing fee, evidence seizure, and a strong recommendation ' +
+        'that you leave the district. You wake up in a holding bay with lighter pockets.'
+      : 'A street medic got to you before the drones did. They took payment in advance, in full, ' +
+        'from a wallet you were not conscious enough to protect.',
+      [{ name: 'BACK TO THE STREET', desc: 'Lost ' + Util.money(fine) + '. Heat cleared.' }], () => {
+        p.hp = p.maxhp; p.armor = 0; G.heat = 0; G.over = false;
+        G.drones.length = 0;
+        for (const v of G.cars) v.chase = false;
+        if (p.veh) { p.veh.player = false; p.veh = null; }
+        const home = p.properties.length ? City.get().pois.find(q => q.kind === 'property' && p.properties.indexOf(q.ref) >= 0) : null;
+        const s = home ? { x: home.x, y: home.y + 40 } : City.spawnNear(p.x, p.y, 600, Math.random);
+        p.x = s.x; p.y = s.y; G.cam.x = s.x; G.cam.y = s.y;
+        if (G.active) Missions.fail(G.active, kind === 'BUSTED' ? 'Arrested.' : 'Killed.');
+        Save.save();
+      });
+  }
+
+  function loop(now) {
+    raf = requestAnimationFrame(loop);
+    let dt = Math.min(.05, (now - last) / 1000);
+    last = now;
+    if (!G.started) return;
+    if (!G.paused && !G.over) {
+      const sdt = dt * G.timeScale;
+      G.t += sdt;
+      G.clock += dt * 2;            // 1 real second = 2 in-game minutes (12-minute day cycle)
+      if (G.clock >= 1440) { G.clock -= 1440; G.day++; UI.log('Day ' + G.day + ' in Cyberia.', '#8a5cff'); }
+      // weather drift
+      if (Math.random() < dt * .05) G.weather.target = Math.random() < .45 ? Math.random() * .9 : 0;
+      G.weather.rain = Util.lerp(G.weather.rain, G.weather.target, dt * .2);
+      const world = Render.s2w(G.mouse.x, G.mouse.y);
+      G.mouse.wx = world.x; G.mouse.wy = world.y;
+      Player.update(sdt);
+      World.update(sdt);
+      Police.update(sdt);
+      Cyber.tick(sdt);
+      Missions.update(sdt);
+      Events.update(sdt);
+      Economy.tick(dt);
+      Interact.update(sdt);
+      Audio.tick();
+      if (Math.floor(G.t) % 90 === 0 && G.t - (G._lastSave || 0) > 60) { G._lastSave = G.t; Save.save(); }
+    }
+    Render.camUpdate(dt);
+    Render.frame(dt);
+    UI.hud();
+  }
+  return { boot, begin, resume, bust, loop };
+})();
+
+if (typeof window !== 'undefined') {
+  window.CYBERIA = { G, Game, City, Data, Util, Missions, Police, Render, World, Player, Hack, Audio, UI, Save, Economy, Factions, Cyber, Events, Interact, Ent };
+  window.addEventListener('load', () => { Game.boot(); });
+}
+</script>
+</body>
+</html>
